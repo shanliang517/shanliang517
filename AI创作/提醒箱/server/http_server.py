@@ -15,6 +15,7 @@
 """
 
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .config import WEB_DIR
@@ -28,6 +29,21 @@ STATIC_FILES = {
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
 }
+
+
+class ReminderHTTPServer(ThreadingHTTPServer):
+    """提醒箱使用的 HTTP 服务，只改了一个地方：端口复用。
+
+    Linux/macOS 下保留 allow_reuse_address，重启服务时可以立刻重新绑定；
+    Windows 下必须关闭：SO_REUSEADDR 在 Windows 上会允许**两个进程同时监听
+    同一个端口**，结果就是旧进程和新进程抢请求，页面时好时坏
+    （例如图标 404，但刷新几次又正常）。
+
+    关掉之后，端口被占用时会直接抛 OSError，程序启动失败并写进日志，
+    比悄悄起两个实例容易排查得多。
+    """
+
+    allow_reuse_address = os.name != "nt"
 
 
 def make_server(port, store, config):
@@ -128,4 +144,4 @@ def make_server(port, store, config):
             self._send_json({"ok": True, "count": len(incoming)})
 
     # 绑定 127.0.0.1：只接受本机访问，更安全
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    return ReminderHTTPServer(("127.0.0.1", port), Handler)
