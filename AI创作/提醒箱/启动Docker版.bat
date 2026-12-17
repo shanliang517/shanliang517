@@ -1,89 +1,107 @@
 @echo off
-chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
 
+rem ============================================================
+rem  Reminder Box - Docker edition
+rem  Double-click this file to build and start the container.
+rem
+rem  This file is intentionally ASCII-only and uses CRLF line
+rem  endings, so it works with any Windows code page.
+rem ============================================================
+
 echo ==========================================
-echo   提醒箱 Docker 版
+echo   Reminder Box - Docker edition
 echo ==========================================
 echo.
 
-rem ------------------------------------------------------------
-rem 1. 检查 Docker Desktop 是否已经启动
-rem ------------------------------------------------------------
-docker info >nul 2>nul
+rem ---------- 1. Check docker command ----------
+where docker >nul 2>nul
 if errorlevel 1 (
-  echo [错误] 没有连上 Docker。
-  echo 请先启动 Docker Desktop，等右下角鲸鱼图标显示运行中，再双击本文件。
+  echo [ERROR] "docker" command not found.
+  echo Please install Docker Desktop, then start it and run this file again:
+  echo     https://www.docker.com/products/docker-desktop/
+  echo.
+  echo Tip: after installing, close this window and open a NEW one,
+  echo      so the PATH change takes effect.
   echo.
   pause
   exit /b 1
 )
 
-rem ------------------------------------------------------------
-rem 2. 确保 config.json 存在
-rem    首次运行时从 config.example.json 复制一份
-rem ------------------------------------------------------------
+docker info >nul 2>nul
+if errorlevel 1 (
+  echo [ERROR] Docker is installed but not running.
+  echo Start Docker Desktop, wait until the whale icon is steady,
+  echo then run this file again.
+  echo.
+  pause
+  exit /b 1
+)
+
+docker compose version >nul 2>nul
+if errorlevel 1 (
+  echo [ERROR] "docker compose" is not available.
+  echo Please update Docker Desktop to a recent version.
+  echo.
+  pause
+  exit /b 1
+)
+
+rem ---------- 2. Make sure config.json exists ----------
 if not exist "config.json" (
   copy "config.example.json" "config.json" >nul
-  echo [提示] 首次运行，已生成 config.json。
-  echo        需要推送到企业微信的话，用记事本打开 config.json，
-  echo        填好 webhook_url 后重新双击本文件即可。
+  echo [INFO] config.json was created from config.example.json.
+  echo        To push reminders to WeCom, open config.json in Notepad,
+  echo        fill in webhook_url, then run this file again.
   echo.
 )
 
-rem ------------------------------------------------------------
-rem 3. 停掉旧的 Windows 计划任务，避免同一批提醒被推送两次
-rem ------------------------------------------------------------
+rem ---------- 3. Stop the old Windows scheduled task ----------
+rem Otherwise the native Python service and Docker would push twice.
 schtasks /query /tn ReminderBox >nul 2>nul
 if not errorlevel 1 (
   schtasks /end /tn ReminderBox >nul 2>nul
-  echo [提示] 已临时停止 Windows 计划任务 ReminderBox。
-  echo        如果以后都改用 Docker 版，建议卸载它：
+  echo [INFO] Windows task "ReminderBox" was stopped.
+  echo        If you switch to Docker permanently, uninstall it with:
   echo            python scripts\autostart_windows.py --uninstall
   echo.
   timeout /t 2 >nul
 )
 
-rem ------------------------------------------------------------
-rem 4. 检查 8765 端口是否被其它程序占用
-rem ------------------------------------------------------------
+rem ---------- 4. Check whether port 8765 is in use ----------
 netstat -ano | findstr ":8765" | findstr "LISTENING" >nul
 if not errorlevel 1 (
-  echo [错误] 端口 8765 已被占用，Docker 版无法启动。
-  echo 可能是本地 Python 版还在运行，请先在任务管理器里结束对应的 python.exe，
-  echo 或执行：python scripts\autostart_windows.py --uninstall
+  echo [ERROR] Port 8765 is already in use.
+  echo Close the program that uses it (maybe the native Python version),
+  echo or run:  python scripts\autostart_windows.py --uninstall
   echo.
   pause
   exit /b 1
 )
 
-rem ------------------------------------------------------------
-rem 5. 构建并后台启动容器
-rem    --force-recreate 保证改了 config.json 后重启能读到新配置
-rem ------------------------------------------------------------
-echo 正在构建并启动容器（第一次会慢一些，请耐心等待）...
+rem ---------- 5. Build and start the container ----------
+rem --force-recreate makes sure a new config.json takes effect.
+echo Building and starting the container (first run may take a while)...
 docker compose up -d --build --force-recreate
 if errorlevel 1 (
   echo.
-  echo [错误] 启动失败。可以查看详细日志：
+  echo [ERROR] Failed to start. Check the details with:
   echo     docker compose logs --tail 50
   echo.
   pause
   exit /b 1
 )
 
-rem ------------------------------------------------------------
-rem 6. 等待服务就绪，然后自动打开浏览器
-rem ------------------------------------------------------------
-echo 等待服务就绪...
+rem ---------- 6. Wait for the service, then open the browser ----------
+echo Waiting for the service...
 for /l %%i in (1,1,30) do (
   curl -s -o NUL "http://127.0.0.1:8765/api/health"
   if not errorlevel 1 goto :ready
   timeout /t 1 >nul
 )
 
-echo [错误] 等待超时，容器可能没有正常启动。最近日志：
+echo [ERROR] Timed out waiting for the service. Recent logs:
 docker compose logs --tail 30
 echo.
 pause
@@ -92,9 +110,9 @@ exit /b 1
 :ready
 start "" "http://127.0.0.1:8765"
 echo.
-echo 已启动：http://127.0.0.1:8765
-echo 停止服务：docker compose down
-echo 查看日志：docker compose logs -f
+echo Started: http://127.0.0.1:8765
+echo Stop:    docker compose down
+echo Logs:    docker compose logs -f
 echo.
 pause
 exit /b 0
