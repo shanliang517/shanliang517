@@ -274,7 +274,7 @@
   <main id="list"></main>
 
   <footer class="foot">
-    <span>数据只保存在本机浏览器里</span>
+    <span id="footText">数据只保存在本机浏览器里</span>
     <button id="exportBtn">导出备份</button>
     <button id="importBtn">导入备份</button>
     <input id="importFile" type="file" accept="application/json,.json" hidden>
@@ -385,6 +385,43 @@
   }
 
   const persist = it => Promise.resolve(backend.put(it)).catch(() => toast('保存失败'));
+
+  /* ================= 本地服务同步（企微推送） ================= */
+  const HAS_BRIDGE = location.protocol === 'http:' || location.protocol === 'https:';
+  let syncTimer = null;
+
+  function syncUp() {
+    if (!HAS_BRIDGE) return;
+    const payload = items
+      .filter(i => !i.done && i.dueAt)
+      .map(i => ({ id: i.id, text: i.text, dueAt: i.dueAt, done: false, images: i.images || [] }));
+    fetch('/api/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: payload })
+    }).catch(() => {});
+  }
+
+  // 任何会改变提醒内容的操作，都走这里：重绘 + 通知本地服务
+  function commit() {
+    render();
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncUp, 500);
+  }
+
+  async function checkBridge() {
+    if (!HAS_BRIDGE) return;
+    try {
+      const res = await fetch('/api/health');
+      if (!res.ok) throw new Error('no bridge');
+      const data = await res.json();
+      $('#footText').textContent = data.webhook
+        ? '已连接本地服务 · 到点推送到企业微信'
+        : '已连接本地服务 · 还没填企微 webhook';
+    } catch {
+      $('#footText').textContent = '未连接本地服务，只在页面内提醒';
+    }
+  }
 
   /* ================= 时间工具 ================= */
   function isSameDay(a, b) {
@@ -566,7 +603,7 @@
     $('#due').value = '';
     $('#text').style.height = '';
     renderPending();
-    render();
+    commit();
     await persist(it);
 
     if (dueAt && 'Notification' in window && Notification.permission === 'default') {
@@ -580,7 +617,7 @@
     it.done = v;
     it.doneAt = v ? Date.now() : null;
     persist(it);
-    render();
+    commit();
   }
 
   function removeItem(it) {
@@ -588,8 +625,8 @@
     if (idx < 0) return;
     items.splice(idx, 1);
     backend.del(it.id);
-    render();
-    toast('已删除', { label: '撤销', run: () => { items.splice(Math.min(idx, items.length), 0, it); persist(it); render(); } });
+    commit();
+    toast('已删除', { label: '撤销', run: () => { items.splice(Math.min(idx, items.length), 0, it); persist(it); commit(); } });
   }
 
   $('#list').addEventListener('click', e => {
@@ -707,6 +744,7 @@
       it.dueAt = Date.now() + mins * 60000;
       it.notifiedAt = null;
       persist(it);
+      syncUp();
     }
     nextAlert();
   });
@@ -785,7 +823,7 @@
     $('#editOv').hidden = true;
     editTarget = null;
     editDraft = null;
-    render();
+    commit();
   });
 
   $('#editCancel').addEventListener('click', () => {
@@ -839,7 +877,7 @@
         }
         await persist(items.find(x => x.id === raw.id));
       }
-      render();
+      commit();
       tick();
       toast(`导入完成，新增 ${added} 条`);
     } catch {
@@ -874,8 +912,11 @@
     updateNotifyBtn();
     render();
     tick();
+    syncUp();
+    checkBridge();
 
     setInterval(tick, 10000);
+    setInterval(syncUp, 300000);
     setInterval(() => {
       if ($('#alertOv').hidden && $('#editOv').hidden) render();
     }, 30000);
