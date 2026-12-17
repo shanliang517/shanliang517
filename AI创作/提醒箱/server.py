@@ -45,7 +45,19 @@ config = dict(DEFAULT_CONFIG)
 
 
 def log(*args):
-    print(time.strftime("%H:%M:%S"), *args, flush=True)
+    line = time.strftime("%H:%M:%S") + " " + " ".join(str(a) for a in args)
+    # pythonw / 后台启动时没有控制台，日志落到 data/service.log
+    if sys.stdout is not None:
+        print(line, flush=True)
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        path = os.path.join(DATA_DIR, "service.log")
+        if os.path.exists(path) and os.path.getsize(path) > 1024 * 1024:
+            os.replace(path, path + ".1")
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except Exception:
+        pass
 
 
 def load_json(path, default):
