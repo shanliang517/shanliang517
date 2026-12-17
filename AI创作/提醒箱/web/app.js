@@ -383,6 +383,10 @@
 
   let pending = []; // 还没保存的图片（dataURL 数组）
 
+  // 用户是否主动点了「不提醒」。
+  // 没选时间默认是今天 16:40，只有这个标记为 true 时才真的不设提醒。
+  let explicitNoDue = false;
+
   /** 绘制「待保存图片」缩略图。 */
   function renderPending() {
     const box = $('#pending');
@@ -454,8 +458,19 @@
     $('#due').value = ms ? toInputValue(ms) : '';
   }
 
+  /** 没选时间时的默认提醒时间：今天 16:40；如果今天已经过了，就顺延到明天 16:40。 */
+  function defaultDueAt() {
+    const d = new Date();
+    d.setHours(16, 40, 0, 0);
+    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
+
   /** 处理快捷时间按钮。 */
   function applyPreset(kind) {
+    // 除了「不提醒」，其它按钮都算明确选了时间，取消「不提醒」标记
+    explicitNoDue = kind === 'clear';
+
     if (kind === 'm60') {
       setDue(Date.now() + 3600e3); // 1 小时后
     } else if (kind === 'today18') {
@@ -476,7 +491,9 @@
   /** 点「保存」：把输入区内容变成一条提醒。 */
   async function saveItem() {
     const text = $('#text').value.trim();
-    const dueAt = fromInputValue($('#due').value);
+    const picked = fromInputValue($('#due').value);
+    // 没选时间时默认今天 16:40；只有主动点过「不提醒」才保持无时间
+    const dueAt = picked || (explicitNoDue ? null : defaultDueAt());
 
     if (!text && !pending.length) {
       $('#text').focus();
@@ -499,6 +516,7 @@
 
     // 清空输入区
     pending = [];
+    explicitNoDue = false;
     $('#text').value = '';
     $('#due').value = '';
     $('#text').style.height = '';
@@ -599,6 +617,11 @@
   });
 
   $('#save').addEventListener('click', saveItem);
+
+  // 手动改过时间就取消「不提醒」标记，避免之后保存仍然被当成不提醒
+  $('#due').addEventListener('input', () => {
+    explicitNoDue = false;
+  });
 
   // Ctrl+Enter（Mac 上是 Cmd+Enter）快速保存
   $('#text').addEventListener('keydown', (e) => {

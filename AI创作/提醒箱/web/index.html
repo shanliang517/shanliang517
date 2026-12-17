@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>提醒箱 · 别忘了</title>
-<!-- 用 emoji 当网站图标，不需要额外图片文件 -->
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⏰</text></svg>">
+<!-- 网站图标：科技风 SVG，和 exe 图标保持同一套视觉 -->
+<link rel="icon" type="image/svg+xml" href="icon.svg">
 <!-- 样式单独放在 style.css 里；页面逻辑在 app.js 里 -->
 <link rel="stylesheet" href="style.css">
 </head>
@@ -16,7 +16,7 @@
   <!-- ========== 顶部：标题 + 系统通知按钮 ========== -->
   <header class="top">
     <div class="brand">
-      <div class="logo">⏰</div>
+      <div class="logo"><img src="icon.svg" alt="提醒箱图标"></div>
       <div>
         <h1>提醒箱</h1>
         <!-- statLine 由 JS 更新：显示待办数量/逾期数量 -->
@@ -48,7 +48,8 @@
         <button class="chip" data-preset="tom9">明天 09:00</button>
         <button class="chip" data-preset="clear">不提醒</button>
       </div>
-      <input type="datetime-local" id="due" aria-label="自定义提醒时间">
+      <input type="datetime-local" id="due" aria-label="自定义提醒时间" title="不选时间默认 16:40，今天已过则顺延到明天">
+      <span class="hint">不选默认 16:40</span>
     </div>
 
     <div class="crow end">

@@ -52,7 +52,7 @@ if errorlevel 1 (
 rem ---------- 3. Build one-file exe ----------
 echo Building ReminderBox.exe, this may take a few minutes...
 "%PY%" -m PyInstaller --noconfirm --clean --onefile --console ^
-  --name ReminderBox --distpath . --workpath build --specpath build ^
+  --name ReminderBox --icon "%~dp0icon.ico" --distpath . --workpath build --specpath build ^
   --add-data "%~dp0web;web" start.py
 if errorlevel 1 (
   echo.
