@@ -8,6 +8,7 @@
     GET  /              → web/index.html（提醒箱页面）
     GET  /style.css     → web/style.css
     GET  /app.js        → web/app.js
+    GET  /icon.svg      → web/icon.svg（页面和标签页图标）
     GET  /api/health    → {"ok": true, "webhook": true/false, "count": 条目数}
                           页面用它显示「已连接本地服务」以及有没有配置企微
     POST /api/sync      → 页面把未完成、有时间的提醒同步上来，服务端保存并准备推送
@@ -18,13 +19,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .config import WEB_DIR
 
-# 页面只由这三个文件组成。明确列出白名单，
+# 页面只由这几个文件组成。明确列出白名单，
 # 比「任何路径都去 web 目录里读文件」更安全，也更容易看懂。
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/icon.svg": ("icon.svg", "image/svg+xml"),
 }
 
 

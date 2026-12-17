@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="提醒箱">
+  <defs>
+    <linearGradient id="neon" x1="18" y1="18" x2="110" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset=".5" stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="bg" x1="64" y1="8" x2="64" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#18203a"/>
+      <stop offset="1" stop-color="#090d18"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3.2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 深色圆角底板 + 霓虹描边 -->
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#bg)" stroke="url(#neon)" stroke-width="2.5"/>
+
+  <!-- 闹钟两侧的铃铛 -->
+  <g stroke="url(#neon)" stroke-width="6" stroke-linecap="round">
+    <path d="M33 45l-9-9"/>
+    <path d="M95 45l9-9"/>
+  </g>
+
+  <!-- 顶部按钮 -->
+  <path d="M50 34h28" stroke="url(#neon)" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- 表盘 -->
+  <circle cx="64" cy="70" r="30" fill="#0b1120" stroke="url(#neon)" stroke-width="5" filter="url(#glow)"/>
+
+  <!-- 四个刻度 -->
+  <g stroke="#64748b" stroke-width="2" stroke-linecap="round">
+    <path d="M64 50v5"/>
+    <path d="M64 85v5"/>
+    <path d="M44 70h5"/>
+    <path d="M79 70h5"/>
+  </g>
+
+  <!-- 指针：青色时针 + 紫色分针，带一点发光 -->
+  <path d="M64 70V56" stroke="#22d3ee" stroke-width="4" stroke-linecap="round" filter="url(#glow)"/>
+  <path d="M64 70l12 8" stroke="#c084fc" stroke-width="4" stroke-linecap="round" filter="url(#glow)"/>
+  <circle cx="64" cy="70" r="3.5" fill="#e0f2fe"/>
+</svg>
