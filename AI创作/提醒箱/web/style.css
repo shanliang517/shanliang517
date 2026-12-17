@@ -97,7 +97,6 @@ input, textarea { font: inherit; color: inherit; }
   height: 42px;
   border-radius: 14px;
   flex: none;
-  overflow: hidden;
   box-shadow: 0 8px 18px rgba(91, 82, 240, .26);
 }
 
