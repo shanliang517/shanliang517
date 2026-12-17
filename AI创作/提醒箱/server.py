@@ -69,7 +69,11 @@ def post_json(url, payload):
     req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=10) as resp:
         raw = resp.read().decode("utf-8") or "{}"
-    return json.loads(raw)
+    data = json.loads(raw)
+    # 企业微信即使业务失败也返回 200，必须看 errcode
+    if data.get("errcode") not in (0, None):
+        raise RuntimeError("errcode={} errmsg={}".format(data.get("errcode"), data.get("errmsg")))
+    return data
 
 
 def send_image(url, data_url):
