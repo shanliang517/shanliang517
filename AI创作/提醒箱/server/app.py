@@ -12,6 +12,7 @@
 但更推荐在项目根目录 `python start.py`。
 """
 
+import os
 import sys
 
 from .config import CONFIG_FILE, DEFAULT_CONFIG, load_config, save_json
@@ -36,9 +37,13 @@ def main():
     start_worker(store, config)
 
     # ---------- 4. 网页服务 ----------
-    port = int(config.get("port", 8765))
+    # 默认只监听本机 127.0.0.1；放进 Docker 时通过环境变量改成 0.0.0.0，
+    # 否则容器外（也就是 Windows 浏览器）访问不到。
+    host = os.environ.get("REMINDER_BOX_HOST", "127.0.0.1")
+    # 端口优先用环境变量，其次才是 config.json，方便 Docker 里固定映射端口
+    port = int(os.environ.get("REMINDER_BOX_PORT") or config.get("port", 8765))
     try:
-        httpd = make_server(port, store, config)
+        httpd = make_server(host, port, store, config)
     except OSError as error:
         # 最常见原因：已经有一个提醒箱在运行，或者端口被别的程序占用
         log("端口 {} 启动失败：{}".format(port, error))
