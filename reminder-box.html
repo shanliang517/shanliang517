@@ -694,7 +694,6 @@
     $('#alertTime').textContent = it.dueAt ? absTime(it.dueAt) : '';
     $('#alertImgs').innerHTML = (it.images || []).map(s => `<img src="${s}" alt="">`).join('');
     $('#alertOv').hidden = false;
-    playChime();
     notifySystem(it);
     render();
   }
@@ -711,27 +710,6 @@
     }
     nextAlert();
   });
-
-  let audioCtx = null;
-  function playChime() {
-    try {
-      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const start = audioCtx.currentTime;
-      [[0, 880], [0.18, 1174.7], [0.36, 1567.98]].forEach(([offset, freq]) => {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(0.0001, start + offset);
-        gain.gain.exponentialRampToValueAtTime(0.18, start + offset + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.34);
-        osc.connect(gain).connect(audioCtx.destination);
-        osc.start(start + offset);
-        osc.stop(start + offset + 0.36);
-      });
-    } catch { /* 浏览器未授权音频时忽略 */ }
-  }
 
   function notifySystem(it) {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
