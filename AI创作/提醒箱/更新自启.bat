@@ -1,18 +1,28 @@
 @echo off
-chcp 65001 >nul
+setlocal
+cd /d "%~dp0"
+
 rem ============================================================
-rem  提醒箱：一键更新 Windows 开机自启任务
-rem  双击运行即可。作用等同于在当前目录执行：
-rem      python scripts\autostart_windows.py
+rem  Reminder Box - update Windows autostart task
+rem  Double-click this file to register / update the scheduled task.
+rem
+rem  This file is intentionally ASCII-only and uses CRLF line
+rem  endings, so it works with any Windows code page.
 rem ============================================================
 
-cd /d "%~dp0"
+echo ==========================================
+echo   Reminder Box - update autostart
+echo ==========================================
+echo.
 
 where python >nul 2>nul
 if errorlevel 1 (
   where py >nul 2>nul
   if errorlevel 1 (
-    echo 没有找到 Python。请先安装 Python，并勾选 "Add python.exe to PATH"。
+    echo [ERROR] Python not found.
+    echo Install Python from https://www.python.org/ and check
+    echo "Add python.exe to PATH" during setup, then run this file again.
+    echo.
     pause
     exit /b 1
   )
