@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""企业微信群机器人推送。
+
+只需一个 Webhook 地址即可发消息（群设置 → 群机器人 → 添加机器人 → 复制地址），
+不用申请企业应用、不用维护 access_token。
+
+企业微信支持的格式很多，这里只用到两种：
+- markdown：发送提醒文字；
+- image：发送页面里保存的截图（企业微信要求 base64 + md5）。
+"""
+
+import base64
+import hashlib
+import json
+import time
+import urllib.request
+
+from .logger import log
+
+# 企业微信图片消息对图片有大小限制，超过 2MB 直接跳过，避免整条推送失败
+MAX_IMAGE_BYTES = 2 * 1024 * 1024
+
+
+def _post_json(url, payload):
+    """向企业微信 POST 一段 JSON，并检查返回的 errcode。"""
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    request = urllib.request.Request(
+        url, data=body, headers={"Content-Type": "application/json"}
+    )
+    with urllib.request.urlopen(request, timeout=10) as response:
+        raw = response.read().decode("utf-8") or "{}"
+
+    data = json.loads(raw)
+    # 注意：企业微信即使业务失败（比如 webhook 写错、频率超限）也返回 HTTP 200，
+    # 真正的结果在响应体的 errcode 里，所以必须自己检查。
+    if data.get("errcode") not in (0, None):
+        raise RuntimeError(
+            "errcode={} errmsg={}".format(data.get("errcode"), data.get("errmsg"))
+        )
+    return data
+
+
+def _send_image(webhook_url, data_url):
+    """发送一张图片。data_url 形如 data:image/jpeg;base64,xxxx。"""
+    try:
+        # 逗号前面是 "data:image/jpeg;base64"，后面才是真正的 base64 内容
+        raw = base64.b64decode(data_url.split(",", 1)[1])
+    except Exception:
+        return  # 数据不合法就跳过这张图，不影响文字提醒
+
+    if len(raw) > MAX_IMAGE_BYTES:
+        log("图片超过 2MB，已跳过")
+        return
+
+    _post_json(
+        webhook_url,
+        {
+            "msgtype": "image",
+            "image": {
+                "base64": base64.b64encode(raw).decode(),
+                "md5": hashlib.md5(raw).hexdigest(),
+            },
+        },
+    )
+
+
+def send_item(webhook_url, item):
+    """推送一条提醒（markdown 文字 + 最多 3 张图片）。
+
+    返回 True 表示成功；失败会把原因写进日志并返回 False，
+    由调用方决定要不要重试（下一轮检查会自动重试）。
+    """
+    if not webhook_url:
+        return False
+
+    due_at = item.get("dueAt") or 0
+    when = time.strftime("%m-%d %H:%M", time.localtime(due_at / 1000))
+    text = (item.get("text") or "图片提醒").strip()
+    content = '**⏰ 提醒**\n> {}\n> <font color="comment">{}</font>'.format(text, when)
+
+    try:
+        _post_json(webhook_url, {"msgtype": "markdown", "markdown": {"content": content}})
+        for image in (item.get("images") or [])[:3]:
+            _send_image(webhook_url, image)
+        log("已推送：", text[:30])
+        return True
+    except Exception as error:
+        log("推送失败：", error)
+        return False

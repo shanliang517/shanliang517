@@ -1,18 +1,22 @@
 #!/bin/bash
-# 提醒箱开机自启安装脚本（macOS）
-# 用法：
-#   bash autostart.command            安装并立即启动
-#   bash autostart.command --uninstall 卸载
-# 也可以直接双击运行（首次可能需要在 系统设置 → 隐私与安全性 里允许）。
+# 提醒箱开机自启安装脚本（macOS，使用 launchd）
+#
+# 用法（在「提醒箱」目录下）：
+#   bash scripts/autostart_macos.command             安装并立即启动
+#   bash scripts/autostart_macos.command --uninstall 卸载
+#
+# 也可以双击运行（首次可能需要在「系统设置 → 隐私与安全性」里允许）。
 
 set -u
 
 LABEL="com.reminderbox.server"
-DIR="$(cd "$(dirname "$0")" && pwd)"
+# 本脚本在 scripts/ 里，取上一级作为项目根目录
+DIR="$(cd "$(dirname "$0")/.." && pwd)"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/reminderbox.log"
 UID_NUM="$(id -u)"
 
+# ---------- 卸载 ----------
 if [ "${1:-}" = "--uninstall" ]; then
   launchctl bootout "gui/$UID_NUM/$LABEL" 2>/dev/null || launchctl unload -w "$PLIST" 2>/dev/null || true
   rm -f "$PLIST"
@@ -20,14 +24,15 @@ if [ "${1:-}" = "--uninstall" ]; then
   exit 0
 fi
 
+# ---------- 安装前检查 ----------
 PY="$(command -v python3 || true)"
 if [ -z "$PY" ]; then
   echo "找不到 python3。请先安装：xcode-select --install 或 brew install python"
   exit 1
 fi
 
-if [ ! -f "$DIR/server.py" ]; then
-  echo "当前目录下没有 server.py，请把本脚本放到「提醒箱」目录里运行"
+if [ ! -f "$DIR/start.py" ]; then
+  echo "找不到 $DIR/start.py，请确认脚本放在「提醒箱/scripts」目录里"
   exit 1
 fi
 
@@ -40,6 +45,7 @@ if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
   exit 1
 fi
 
+# ---------- 生成 launchd 配置 ----------
 cat > "$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -50,7 +56,7 @@ cat > "$PLIST" <<EOF
     <key>ProgramArguments</key>
     <array>
         <string>$PY</string>
-        <string>$DIR/server.py</string>
+        <string>$DIR/start.py</string>
     </array>
     <key>WorkingDirectory</key>
     <string>$DIR</string>
@@ -73,11 +79,13 @@ EOF
 echo "已生成：$PLIST"
 echo "日志文件：$LOG"
 
+# 当前系统没有 launchctl（例如在 Linux 上只测试脚本）时，生成 plist 就够了
 if ! command -v launchctl >/dev/null 2>&1; then
   echo "当前不是 macOS 环境，只生成了 plist，没有加载"
   exit 0
 fi
 
+# ---------- 加载并检查 ----------
 launchctl bootout "gui/$UID_NUM/$LABEL" 2>/dev/null || true
 launchctl bootstrap "gui/$UID_NUM" "$PLIST" 2>/dev/null || launchctl load -w "$PLIST"
 launchctl enable "gui/$UID_NUM/$LABEL" 2>/dev/null || true
