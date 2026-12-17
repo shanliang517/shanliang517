@@ -5,8 +5,9 @@
 这个文件只负责两件事，其它模块都从这里 import，避免每个文件各写一份路径：
 
 1. 告诉程序「文件都放在哪」——
-   ROOT 是项目根目录（提醒箱/），WEB_DIR 是前端页面目录，
-   config.json 和 data/ 都放在根目录下。
+   源码运行时 ROOT 是项目根目录（提醒箱/）；
+   打包成 exe 后 ROOT 是 exe 所在目录，页面资源在 PyInstaller 的临时解压目录里。
+   config.json 和 data/ 始终放在 ROOT 下。
 2. 提供读写 JSON 的小函数，以及读取配置的 load_config()。
 
 目录结构（重构后）：
@@ -20,15 +21,25 @@
 """
 
 import json
+import sys
 from pathlib import Path
 
-# __file__ 是当前文件 config.py 的路径。
-# .resolve() 转成绝对路径，.parent 是 server/，再 .parent 就是项目根目录。
-ROOT = Path(__file__).resolve().parent.parent
+# 普通 python 运行时：项目根目录 = server/config.py 的上上级。
+# 用 PyInstaller 打包成 exe 后，__file__ 位于临时解压目录，
+# 所以页面等「资源文件」从 sys._MEIPASS 读取，
+# 而 config.json 和 data/ 仍然放在 exe 旁边，方便用户查看、备份、迁移。
+FROZEN = getattr(sys, "frozen", False)
 
-WEB_DIR = ROOT / "web"                  # 前端页面：index.html / style.css / app.js
-CONFIG_FILE = ROOT / "config.json"      # 用户配置（端口、企微 webhook）
-DATA_DIR = ROOT / "data"                # 运行数据目录（首次运行自动创建）
+if FROZEN:
+    ROOT = Path(sys.executable).resolve().parent
+    RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", ROOT))
+else:
+    ROOT = Path(__file__).resolve().parent.parent
+    RESOURCE_DIR = ROOT
+
+WEB_DIR = RESOURCE_DIR / "web"           # 前端页面：index.html / style.css / app.js
+CONFIG_FILE = ROOT / "config.json"       # 用户配置（端口、企微 webhook）
+DATA_DIR = ROOT / "data"                 # 运行数据目录（首次运行自动创建）
 STORE_FILE = DATA_DIR / "store.json"    # 页面通过 /api/sync 同步上来的提醒条目
 SENT_FILE = DATA_DIR / "sent.json"      # 已经推送过的记录，用来防止重复推送
 LOG_FILE = DATA_DIR / "service.log"     # 服务日志

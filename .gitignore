@@ -2,3 +2,7 @@
 AI创作/提醒箱/config.json
 AI创作/提醒箱/data/
 __pycache__/
+
+# PyInstaller 打包产物，不入库
+AI创作/提醒箱/build/
+AI创作/提醒箱/ReminderBox.exe

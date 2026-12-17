@@ -28,11 +28,8 @@ STATIC_FILES = {
 }
 
 
-def make_server(host, port, store, config):
+def make_server(port, store, config):
     """创建 HTTP 服务对象。
-
-    host 通常是 127.0.0.1（只允许本机访问）；
-    在 Docker 里会传 0.0.0.0，让端口映射能把请求转发进来。
 
     Handler 类定义在函数内部，这样可以「闭包」使用外面的 store 和 config，
     不用把它们做成全局变量，阅读时也更容易知道数据从哪里来。
@@ -128,6 +125,5 @@ def make_server(host, port, store, config):
             store.replace_items(incoming)
             self._send_json({"ok": True, "count": len(incoming)})
 
-    # 绑定到指定地址：默认 127.0.0.1 只接受本机访问，更安全；
-    # Docker 场景由环境变量改成 0.0.0.0，再配合 compose 只映射到宿主机的 127.0.0.1。
-    return ThreadingHTTPServer((host, port), Handler)
+    # 绑定 127.0.0.1：只接受本机访问，更安全
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
