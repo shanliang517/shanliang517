@@ -1,0 +1,590 @@
+/* ============================================================
+   提醒箱页面样式
+   ------------------------------------------------------------
+   整个文件只做一件事：把 HTML 打扮得好看、好读。
+   没有使用任何 CSS 框架，全部是普通样式，方便逐行修改。
+
+   颜色都定义在 :root 的变量里（--bg、--ink 等），
+   想换主题只改变量即可，不用到处找颜色值。
+   ============================================================ */
+
+/* ---------- 1. 颜色变量与深色模式 ---------- */
+
+:root {
+  --bg: #f5f4f1;          /* 页面背景 */
+  --panel: #ffffff;       /* 卡片背景 */
+  --panel-2: #fbfaf7;     /* 稍暗一点的卡片/按钮背景 */
+  --ink: #1b1a18;         /* 主要文字颜色 */
+  --muted: #8b857d;       /* 次要文字（提示、时间） */
+  --line: #e8e4dd;        /* 分隔线、边框 */
+  --line-strong: #d8d2c9; /* 更明显的边框（悬停时用） */
+  --accent: #5b52f0;      /* 主题色：按钮、重点标记 */
+  --accent-ink: #ffffff;  /* 主题色按钮上的文字 */
+  --accent-soft: #efedff; /* 主题色的浅色背景 */
+  --danger: #cf3f3f;      /* 逾期、删除 */
+  --danger-soft: #fdeceb; /* 逾期的浅红背景 */
+  --ok: #1a9c68;          /* 已连接、通知已开启 */
+  --shadow-sm: 0 1px 2px rgba(28, 24, 16, .05);
+  --shadow-md: 0 12px 34px rgba(28, 24, 16, .09);
+  --radius: 16px;         /* 大圆角 */
+}
+
+/* 系统开启深色模式时，自动换一套颜色（prefers-color-scheme 由系统决定） */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141413;
+    --panel: #1d1d1c;
+    --panel-2: #242423;
+    --ink: #eceae6;
+    --muted: #9a948b;
+    --line: #2f2e2c;
+    --line-strong: #403e3a;
+    --accent: #8b83ff;
+    --accent-ink: #16151f;
+    --accent-soft: #26243b;
+    --danger: #ef6a6a;
+    --danger-soft: #31201f;
+    --ok: #48c78e;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .45);
+    --shadow-md: 0 12px 34px rgba(0, 0, 0, .5);
+  }
+}
+
+/* ---------- 2. 全局基础样式 ---------- */
+
+* { box-sizing: border-box; } /* 让宽度包含 padding 和 border，布局更好算 */
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+input, textarea { font: inherit; color: inherit; }
+
+/* 页面内容的最大宽度，居中显示 */
+.wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 26px 18px 96px;
+}
+
+/* ---------- 3. 顶部标题栏 ---------- */
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+.logo {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  flex: none;
+  box-shadow: 0 8px 18px rgba(91, 82, 240, .26);
+}
+
+/* 图标本身已经带圆角背景，这里只负责撑满容器 */
+.logo img { width: 100%; height: 100%; display: block; }
+
+h1 { font-size: 18px; margin: 0; letter-spacing: .3px; font-weight: 700; }
+
+.sub {
+  margin: 1px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis; /* 文字太长时显示省略号 */
+}
+
+/* 右上角「开启通知」按钮 */
+.bell {
+  flex: none;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 12.5px;
+  color: var(--muted);
+  box-shadow: var(--shadow-sm);
+  transition: .15s;
+  white-space: nowrap;
+}
+.bell:hover { color: var(--ink); border-color: var(--line-strong); }
+.bell.on { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, var(--line)); }
+
+/* ---------- 4. 顶部输入区 ---------- */
+
+.composer {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+  padding: 14px 14px 12px;
+  margin-bottom: 26px;
+  transition: border-color .15s, box-shadow .15s;
+}
+
+/* 拖拽图片到输入区时的高亮状态（JS 会加 .drag） */
+.composer.drag {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft), var(--shadow-md);
+}
+
+#text {
+  width: 100%;
+  min-height: 50px;
+  max-height: 220px;
+  border: 0;
+  outline: 0;
+  resize: none; /* 高度由 JS 根据内容自动调整 */
+  background: transparent;
+  font-size: 15.5px;
+  line-height: 1.6;
+  padding: 2px 2px 6px;
+}
+#text::placeholder { color: var(--muted); }
+
+.crow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.crow + .crow { margin-top: 9px; } /* 相邻两行之间留空 */
+.crow.end { justify-content: flex-end; }
+
+.hint { font-size: 12px; color: var(--muted); }
+
+/* 通用按钮 */
+.btn {
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  border-radius: 10px;
+  padding: 7px 13px;
+  font-size: 13px;
+  color: var(--ink);
+  transition: .15s;
+}
+.btn:hover { border-color: var(--line-strong); background: var(--panel); }
+
+/* 主按钮（保存） */
+.btn.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--accent-ink);
+  font-weight: 650;
+  padding: 8px 20px;
+  box-shadow: 0 6px 16px rgba(91, 82, 240, .25);
+}
+.btn.primary:hover { filter: brightness(1.06); }
+
+/* 虚线按钮（添加图片） */
+.btn.ghost { border-style: dashed; color: var(--muted); }
+.btn.ghost:hover { color: var(--accent); border-color: var(--accent); }
+
+.lbl { font-size: 12.5px; color: var(--muted); flex: none; }
+
+/* 快捷时间胶囊按钮组 */
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.chip {
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 12.5px;
+  color: var(--muted);
+  transition: .15s;
+}
+.chip:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  background: var(--accent-soft);
+}
+
+/* 自定义时间输入框，靠 margin-left:auto 推到最右边 */
+#due {
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  border-radius: 9px;
+  padding: 5px 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-left: auto;
+}
+#due:focus { outline: none; border-color: var(--accent); color: var(--ink); }
+
+/* 待保存图片的缩略图 */
+.pending { display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 2px 2px; }
+.p-img { position: relative; width: 62px; height: 62px; }
+.p-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover; /* 裁剪填满，不变形 */
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  display: block;
+}
+/* 缩略图右上角的删除小圆钮 */
+.p-img button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 11px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
+}
+
+/* ---------- 5. 提醒列表 ---------- */
+
+.sec { margin-bottom: 22px; }
+
+.sec h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 9px;
+  padding-left: 2px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: .08em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+/* 标题后面显示数量的小胶囊 */
+.sec h2 .count {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--line);
+  color: var(--muted);
+}
+
+/* 「已逾期」分组标题用红色 */
+.sec.danger h2 { color: var(--danger); }
+.sec.danger h2 .count { background: var(--danger-soft); color: var(--danger); }
+
+.cards { display: flex; flex-direction: column; gap: 8px; }
+
+/* 单条提醒卡片：左边复选框、中间内容、右边操作按钮 */
+.item {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 11px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 12px 12px 14px;
+  box-shadow: var(--shadow-sm);
+  align-items: start;
+}
+
+/* 逾期条目：淡红背景 */
+.item.late {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 26%, var(--line));
+}
+
+/* 已完成条目：变淡 + 文字加删除线 */
+.item.done { opacity: .62; }
+.item.done .text { text-decoration: line-through; color: var(--muted); }
+
+.cb { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); cursor: pointer; }
+
+.text {
+  margin: 0;
+  font-size: 14.5px;
+  white-space: pre-wrap; /* 保留用户输入的换行 */
+  word-break: break-word;
+  line-height: 1.6;
+}
+.text .ph { color: var(--muted); font-style: italic; }
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* 「还有 2 小时」之类的相对时间标签 */
+.badge {
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-weight: 600;
+  font-size: 11.5px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.badge.danger {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+
+/* 卡片内图片缩略图 */
+.thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
+.thumb {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  cursor: zoom-in;
+  display: block;
+}
+
+/* 右侧「编辑 / 删除」按钮 */
+.acts { display: flex; gap: 2px; }
+.ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  display: grid;
+  place-items: center;
+  transition: .12s;
+}
+.ico:hover { background: var(--panel-2); color: var(--ink); }
+.ico.del:hover { background: var(--danger-soft); color: var(--danger); }
+
+/* 只有鼠标设备才做「悬停显示操作按钮」，触屏设备始终显示 */
+@media (hover: hover) {
+  .acts { opacity: 0; transition: opacity .15s; }
+  .item:hover .acts,
+  .item:focus-within .acts { opacity: 1; }
+}
+
+/* 「已完成」折叠栏 */
+.sec-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: .08em;
+  color: var(--muted);
+  text-transform: uppercase;
+  padding: 2px;
+}
+.sec-toggle .chev { transition: transform .18s; font-size: 10px; }
+.sec-toggle .chev.up { transform: rotate(180deg); } /* 展开时箭头翻转 */
+.done-wrap { margin-top: 9px; }
+
+/* 空列表提示 */
+.empty {
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  padding: 38px 20px;
+  text-align: center;
+  color: var(--muted);
+}
+.empty-ico { font-size: 26px; margin-bottom: 8px; opacity: .85; }
+.empty p { margin: 0; font-size: 13.5px; line-height: 1.8; }
+
+/* 页脚：连接状态 + 导入导出 */
+.foot {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 34px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.foot button {
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.foot button:hover { color: var(--ink); }
+
+/* ---------- 6. 弹层（到点提醒 / 编辑 / 看大图） ---------- */
+
+/* 半透明遮罩，盖住整个页面 */
+.overlay {
+  position: fixed;
+  inset: 0; /* 等价于 top/right/bottom/left 都是 0 */
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(22, 19, 14, .42);
+  backdrop-filter: blur(6px); /* 背后的页面模糊一点，突出弹层 */
+  animation: fade .18s ease-out;
+}
+.overlay[hidden] { display: none; } /* hidden 属性优先，直接隐藏 */
+
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 弹层里的白色卡片 */
+.sheet {
+  width: min(520px, 100%); /* 最宽 520px，小屏幕自动缩到 100% */
+  background: var(--panel);
+  border-radius: 20px;
+  padding: 22px;
+  box-shadow: 0 26px 70px rgba(0, 0, 0, .28);
+  animation: pop .22s cubic-bezier(.2, .9, .3, 1);
+  max-height: 86vh;
+  overflow: auto; /* 内容太多时卡片内部滚动 */
+}
+
+/* 到点提醒弹层 */
+.eyebrow {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: .1em;
+  color: var(--danger);
+  text-transform: uppercase;
+}
+.alert-text {
+  margin: 10px 0 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.alert-time { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+.alert-imgs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.alert-imgs img {
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.alert-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+.alert-actions .btn { flex: 1 1 auto; text-align: center; white-space: nowrap; }
+.alert-actions .btn.primary { flex: 1 1 100%; } /* 「知道了」单独占一整行 */
+
+/* 编辑弹层 */
+#editText {
+  width: 100%;
+  min-height: 80px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 10px 12px;
+  background: var(--panel-2);
+  outline: none;
+  margin-top: 14px;
+}
+#editText:focus { border-color: var(--accent); }
+.sheet h3 { margin: 0; font-size: 15px; }
+
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.field input {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 6px 9px;
+  background: var(--panel-2);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.edit-imgs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.ed-img { position: relative; width: 56px; height: 56px; }
+.ed-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+}
+.ed-img button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 10px;
+  display: grid;
+  place-items: center;
+}
+
+.row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+/* 看大图：整屏半透明黑底，点一下就关 */
+#zoomOv { cursor: zoom-out; background: rgba(10, 9, 7, .8); }
+#zoomImg {
+  max-width: 92vw;
+  max-height: 88vh;
+  border-radius: 10px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .5);
+}
+
+/* ---------- 7. 底部浮动提示（Toast） ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translate(-50%, 14px); /* 初始位置略低，配合 .show 做上浮动画 */
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--ink);
+  color: var(--bg);
+  border-radius: 12px;
+  padding: 10px 15px;
+  font-size: 13px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .28);
+  opacity: 0;
+  transition: opacity .2s, transform .2s;
+  pointer-events: none; /* 没显示时不挡住页面点击 */
+  max-width: calc(100vw - 32px);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast button {
+  color: var(--bg);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  flex: none;
+}
