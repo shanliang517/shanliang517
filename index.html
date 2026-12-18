@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>信号防线 SIGNAL LINE — 情报博弈塔防</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0d1420;
+    --panel2: #111a2a;
+    --line: #1e2c40;
+    --text: #d7e3f0;
+    --dim: #7d8fa6;
+    --cyan: #22d3ee;
+    --purple: #a78bfa;
+    --yellow: #fbbf24;
+    --red: #f87171;
+    --green: #34d399;
+    --mono: "SF Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+  }
+  #app { max-width: 1340px; margin: 0 auto; padding: 14px; }
+  header {
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    padding: 10px 16px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; margin-bottom: 12px;
+  }
+  .logo { font-family: var(--mono); font-size: 17px; letter-spacing: 2px; color: var(--cyan); font-weight: 700; }
+  .logo small { color: var(--dim); font-size: 11px; letter-spacing: 1px; margin-left: 8px; }
+  .stat { font-family: var(--mono); font-size: 15px; display: flex; align-items: center; gap: 6px; }
+  .stat b { font-weight: 600; }
+  .stat .lbl { color: var(--dim); font-size: 12px; }
+  #gold { color: var(--yellow); }
+  #lives { color: var(--red); }
+  #waveLabel { color: var(--cyan); }
+  .spacer { flex: 1; }
+  button {
+    font: 13px var(--mono); color: var(--text); background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 7px; padding: 7px 14px;
+    cursor: pointer; transition: border-color .12s, background .12s;
+  }
+  button:hover:not(:disabled) { border-color: var(--cyan); }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  button.primary { background: #0c3540; border-color: var(--cyan); color: var(--cyan); }
+  button.primary:hover:not(:disabled) { background: #11485a; }
+  button.warn { border-color: var(--yellow); color: var(--yellow); }
+  main { display: flex; gap: 12px; align-items: flex-start; }
+  .stage { flex: 1; min-width: 0; position: relative; }
+  canvas {
+    width: 100%; display: block; background: #090e18;
+    border: 1px solid var(--line); border-radius: 10px; cursor: crosshair;
+  }
+  #toast {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    background: rgba(13,20,32,.95); border: 1px solid var(--cyan); color: var(--cyan);
+    padding: 8px 18px; border-radius: 8px; font-size: 13px; pointer-events: none;
+    opacity: 0; transition: opacity .25s; white-space: nowrap; max-width: 95%;
+  }
+  aside { width: 316px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; }
+  section {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px;
+  }
+  section h3 {
+    font: 12px var(--mono); color: var(--dim); letter-spacing: 2px;
+    margin-bottom: 10px; text-transform: uppercase;
+  }
+  .tower-card {
+    display: flex; gap: 10px; align-items: center; padding: 8px;
+    border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px;
+    cursor: pointer; background: var(--panel2);
+  }
+  .tower-card:hover { border-color: var(--dim); }
+  .tower-card.active { border-color: var(--cyan); background: #0c2530; }
+  .tower-card .glyph { width: 34px; height: 34px; flex-shrink: 0; }
+  .tower-card .nm { font-weight: 600; font-size: 13px; }
+  .tower-card .ds { color: var(--dim); font-size: 11px; line-height: 1.4; }
+  .tower-card .cost { margin-left: auto; font-family: var(--mono); color: var(--yellow); font-size: 13px; white-space: nowrap; }
+  .counter { color: var(--cyan); }
+  #selPanel .row { display: flex; justify-content: space-between; font-size: 12px; padding: 3px 0; color: var(--dim); }
+  #selPanel .row b { color: var(--text); font-family: var(--mono); font-weight: 500; }
+  #selPanel .btns { display: flex; gap: 8px; margin-top: 10px; }
+  #selPanel .btns button { flex: 1; padding: 6px 4px; font-size: 12px; }
+  .intel-item {
+    display: flex; align-items: center; gap: 8px; padding: 7px 8px;
+    border: 1px solid var(--line); border-radius: 7px; margin-bottom: 7px;
+    background: var(--panel2); font-size: 12px;
+  }
+  .intel-item .k { color: var(--dim); flex-shrink: 0; font-family: var(--mono); font-size: 11px; }
+  .intel-item .v { flex: 1; }
+  .intel-item.hidden-i .v { color: var(--purple); font-family: var(--mono); letter-spacing: 2px; }
+  .intel-item button { padding: 3px 9px; font-size: 11px; border-color: var(--purple); color: var(--purple); white-space: nowrap; }
+  #revealAll { width: 100%; margin-top: 2px; border-color: var(--purple); color: var(--purple); }
+  .trait-tag {
+    display: inline-block; font: 10px var(--mono); padding: 1px 6px;
+    border-radius: 4px; border: 1px solid currentColor; margin: 1px 2px;
+  }
+  .legend { font-size: 11px; color: var(--dim); line-height: 1.8; }
+  .legend b { color: var(--text); font-weight: 500; }
+  #overlay {
+    position: absolute; inset: 0; background: rgba(7,11,20,.88);
+    display: none; align-items: center; justify-content: center;
+    flex-direction: column; gap: 16px; border-radius: 10px; z-index: 5; text-align: center;
+  }
+  #overlay h2 { font: 26px var(--mono); letter-spacing: 4px; }
+  #overlay p { color: var(--dim); max-width: 400px; }
+  .hint { font-size: 11px; color: var(--dim); margin-top: 6px; line-height: 1.5; }
+  @media (max-width: 1080px) {
+    main { flex-direction: column; }
+    aside { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">信号防线<small>SIGNAL LINE</small></div>
+    <div class="stat"><span class="lbl">◈ 金币</span><b id="gold">0</b></div>
+    <div class="stat"><span class="lbl">♥ 完整度</span><b id="lives">20</b></div>
+    <div class="stat"><span class="lbl">≋ 波次</span><b id="waveLabel">1 / 8</b></div>
+    <div class="spacer"></div>
+    <button id="skillBtn" class="warn" title="全场敌人减速 60%，持续 5 秒">时间缓滞 [Q]</button>
+    <button id="speedBtn" title="切换游戏速度">1×</button>
+    <button id="waveBtn" class="primary">开始第 1 波</button>
+  </header>
+
+  <main>
+    <div class="stage">
+      <canvas id="cv" width="960" height="600"></canvas>
+      <div id="toast"></div>
+      <div id="overlay">
+        <h2 id="ovTitle"></h2>
+        <p id="ovText"></p>
+        <button id="restartBtn" class="primary">重新开始</button>
+      </div>
+    </div>
+
+    <aside>
+      <section>
+        <h3>建造 / 升级</h3>
+        <div id="towerList"></div>
+        <div class="hint">点选塔卡片 → 点地图六边形基座建造。<br>点已建成的塔可升级(共3级)或出售(返还70%)。</div>
+      </section>
+      <section id="selPanel" style="display:none">
+        <h3>选中防御塔</h3>
+        <div id="selInfo"></div>
+        <div class="btns">
+          <button id="upgBtn" class="primary"></button>
+          <button id="sellBtn"></button>
+        </div>
+      </section>
+      <section>
+        <h3 id="intelTitle">波次情报</h3>
+        <div id="intelList"></div>
+        <button id="revealAll"></button>
+        <div class="hint">未知情报会掩盖敌人词条。词条决定该造什么塔——<br>花金币侦察，还是赌一把？</div>
+      </section>
+      <section>
+        <h3>词条 / 克制</h3>
+        <div class="legend">
+          <span class="trait-tag" style="color:var(--yellow)">疾行</span>移速+60% · 怕<b>脉冲</b>(+50%伤害)<br>
+          <span class="trait-tag" style="color:#60a5fa">护盾</span>普通塔仅30%伤害 · 怕<b>棱镜</b>(150%)<br>
+          <span class="trait-tag" style="color:var(--purple)">潜地</span>无法被攻击 · 仅<b>相位</b>可揭示<br>
+          <span class="trait-tag" style="color:var(--green)">分裂</span>死亡分裂×2 · 怕<b>震荡</b>(范围)<br>
+          <b>时间缓滞</b>：Q 键，全屏减速 60% 持续 5 秒，冷却 40 秒。
+        </div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script>
+'use strict';
+/* ================= 数据配置 ================= */
+const TOWERS = {
+  pulse: { name: '脉冲塔', cost: 70, range: 115, dmg: [8, 14, 24], cd: [0.42, 0.38, 0.32],
+    color: '#22d3ee', desc: '高频单体 · 克制疾行', counter: '疾行' },
+  prism: { name: '棱镜塔', cost: 100, range: 135, dmg: [26, 44, 72], cd: [1.0, 0.95, 0.85],
+    color: '#60a5fa', desc: '重型光束 · 克制护盾', counter: '护盾' },
+  phase: { name: '相位塔', cost: 80, range: 125, dmg: [12, 22, 38], cd: [0.8, 0.75, 0.65],
+    color: '#a78bfa', desc: '揭示潜地 · 单体输出', counter: '潜地' },
+  nova:  { name: '震荡塔', cost: 90, range: 105, dmg: [7, 12, 20], cd: [1.5, 1.4, 1.2],
+    color: '#34d399', desc: '范围伤害+减速 · 克制分裂', counter: '分裂' },
+};
+const upgCost = t => [0, Math.round(TOWERS[t].cost * 0.9), Math.round(TOWERS[t].cost * 1.5)];
+
+const ENEMIES = {
+  drone:    { name: '无人机', hp: 40, speed: 62, bounty: 8,  r: 10, color: '#22d3ee', traits: [] },
+  dart:     { name: '疾行者', hp: 30, speed: 74, bounty: 9,  r: 9,  color: '#fbbf24', traits: ['dash'] },
+  aegis:    { name: '壁垒',   hp: 70, speed: 50, bounty: 14, r: 12, color: '#60a5fa', traits: ['shield'], shield: 50 },
+  wraith:   { name: '潜行者', hp: 55, speed: 66, bounty: 13, r: 10, color: '#a78bfa', traits: ['phase'] },
+  splitter: { name: '分裂体', hp: 65, speed: 55, bounty: 12, r: 12, color: '#34d399', traits: ['split'] },
+  mini:     { name: '子体',   hp: 16, speed: 92, bounty: 3,  r: 6,  color: '#34d399', traits: [] },
+  boss:     { name: '巨型核心', hp: 1000, speed: 30, bounty: 150, r: 24, color: '#f87171', traits: ['shield'], shield: 300 },
+};
+const TRAIT_NAMES = { dash: '疾行', shield: '护盾', phase: '潜地', split: '分裂' };
+
+// intel: k=项目 v=内容 open=是否公开
+const WAVES = [
+  { scale: 1, groups: [{ t: 'drone', n: 6, gap: 1.1 }],
+    intel: [
+      { k: '构成', v: '无人机 ×6', open: true },
+      { k: '词条', v: '无', open: true },
+      { k: '建议', v: '脉冲塔即可应对', open: true }] },
+  { scale: 1.05, groups: [{ t: 'drone', n: 5, gap: 1.0 }, { t: 'dart', n: 3, gap: 0.8, delay: 3 }],
+    intel: [
+      { k: '构成', v: '无人机 ×5 + 疾行者 ×3', open: true },
+      { k: '词条', v: '疾行', open: true },
+      { k: '建议', v: '脉冲塔对疾行+50%', open: true }] },
+  { scale: 1.15, groups: [{ t: 'drone', n: 4, gap: 0.9 }, { t: 'wraith', n: 4, gap: 1.1, delay: 3 }],
+    intel: [
+      { k: '构成', v: '无人机 ×4 + ??? ×4', open: true },
+      { k: '词条', v: '潜地', open: false },
+      { k: '路线', v: '主线 · 单路进攻', open: true }] },
+  { scale: 1.3, groups: [{ t: 'dart', n: 4, gap: 0.7 }, { t: 'aegis', n: 4, gap: 1.4, delay: 2 }],
+    intel: [
+      { k: '构成', v: '疾行者 ×4 + 壁垒 ×4', open: true },
+      { k: '词条', v: '疾行 + 护盾', open: true },
+      { k: '护盾值', v: '每单位 65 点', open: false }] },
+  { scale: 1.45, groups: [{ t: 'splitter', n: 5, gap: 1.2 }, { t: 'drone', n: 3, gap: 0.8, delay: 4 }],
+    intel: [
+      { k: '构成', v: '分裂体 ×5 + 无人机 ×3', open: true },
+      { k: '词条', v: '分裂', open: true },
+      { k: '规模', v: '实际单位数 = 13', open: false }] },
+  { scale: 1.65, groups: [{ t: 'wraith', n: 5, gap: 1.0 }, { t: 'dart', n: 5, gap: 0.6, delay: 4 }],
+    intel: [
+      { k: '构成', v: '??? ×5 + 疾行者 ×5', open: true },
+      { k: '词条', v: '潜地 + 疾行', open: false },
+      { k: '建议', v: '???', open: false }] },
+  { scale: 1.75, groups: [{ t: 'aegis', n: 4, gap: 1.3 }, { t: 'splitter', n: 4, gap: 1.1, delay: 3 }, { t: 'wraith', n: 3, gap: 1.2, delay: 6 }],
+    intel: [
+      { k: '构成', v: '壁垒 ×4 + 分裂体 ×4 + ??? ×3', open: true },
+      { k: '词条', v: '护盾 + 分裂 + 潜地', open: false },
+      { k: '规模', v: '实际单位数 = 19', open: false }] },
+  { scale: 2.0, groups: [{ t: 'boss', n: 1, gap: 1 }, { t: 'dart', n: 6, gap: 0.6, delay: 4 }, { t: 'wraith', n: 4, gap: 1.0, delay: 8 }],
+    intel: [
+      { k: '构成', v: '巨型核心 ×1 + 护卫群', open: true },
+      { k: '词条', v: '护盾 + 潜地 + 疾行', open: false },
+      { k: '核心', v: 'HP 2000 · 护盾 600', open: false }] },
+];
+const REVEAL_COST = 15;
+
+/* ================= 地图 ================= */
+const PATH = [[0, 120], [240, 120], [240, 300], [480, 300], [480, 160], [720, 160], [720, 440], [960, 440]];
+const SEGS = [];
+let PATH_LEN = 0;
+for (let i = 0; i < PATH.length - 1; i++) {
+  const dx = PATH[i + 1][0] - PATH[i][0], dy = PATH[i + 1][1] - PATH[i][1];
+  const len = Math.hypot(dx, dy);
+  SEGS.push({ x: PATH[i][0], y: PATH[i][1], dx, dy, len, start: PATH_LEN });
+  PATH_LEN += len;
+}
+function pathPos(d) {
+  d = Math.max(0, Math.min(d, PATH_LEN - 0.001));
+  for (const s of SEGS) {
+    if (d <= s.start + s.len) {
+      const t = (d - s.start) / s.len;
+      return { x: s.x + s.dx * t, y: s.y + s.dy * t, ang: Math.atan2(s.dy, s.dx) };
+    }
+  }
+  const l = SEGS[SEGS.length - 1];
+  return { x: l.x + l.dx, y: l.y + l.dy, ang: Math.atan2(l.dy, l.dx) };
+}
+const SLOTS = [
+  { x: 130, y: 215 }, { x: 330, y: 205 }, { x: 335, y: 400 }, { x: 480, y: 400 },
+  { x: 570, y: 65 }, { x: 575, y: 265 }, { x: 720, y: 60 }, { x: 625, y: 535 },
+  { x: 820, y: 250 }, { x: 820, y: 535 },
+].map(s => ({ ...s, tower: null }));
+
+/* ================= 游戏状态 ================= */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+let G;
+function newGame() {
+  SLOTS.forEach(s => { s.tower = null; });
+  G = {
+    gold: 200, lives: 20, wave: 0, state: 'prep',
+    enemies: [], effects: [], spawnQueue: [], spawnTimer: 0,
+    speed: 1, placing: null, selected: null,
+    skillCD: 0, slowUntil: 0, time: 0,
+    intel: WAVES.map(w => w.intel.map(i => ({ ...i }))),
+    revealedThisRun: 0,
+  };
+  $('overlay').style.display = 'none';
+  $('selPanel').style.display = 'none';
+  buildTowerCards();
+  refreshUI();
+  toast('选择右侧塔卡片，点击地图基座建造。第一波前可免费布防。', 5000);
+}
+
+function toast(msg, ms = 2600) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.style.opacity = 1;
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.style.opacity = 0, ms);
+}
+
+/* ================= UI ================= */
+function buildTowerCards() {
+  const el = $('towerList');
+  el.innerHTML = '';
+  for (const key of Object.keys(TOWERS)) {
+    const t = TOWERS[key];
+    const card = document.createElement('div');
+    card.className = 'tower-card' + (G.placing === key ? ' active' : '');
+    card.innerHTML = `<canvas class="glyph" width="34" height="34"></canvas>
+      <div><div class="nm" style="color:${t.color}">${t.name}</div>
+      <div class="ds">${t.desc}</div></div>
+      <div class="cost">◈${t.cost}</div>`;
+    card.onclick = () => {
+      G.placing = G.placing === key ? null : key;
+      G.selected = null;
+      buildTowerCards(); refreshSel();
+    };
+    el.appendChild(card);
+    drawTowerGlyph(card.querySelector('canvas').getContext('2d'), key, 17, 17, 1.1, 1);
+  }
+}
+function refreshUI() {
+  $('gold').textContent = G.gold;
+  $('lives').textContent = G.lives;
+  $('waveLabel').textContent = `${Math.min(G.wave + 1, 8)} / 8`;
+  $('waveBtn').textContent = G.state === 'wave' ? '进攻中…' : `开始第 ${G.wave + 1} 波`;
+  $('waveBtn').disabled = G.state !== 'prep';
+  $('speedBtn').textContent = G.speed + '×';
+  const cd = Math.max(0, G.skillCD - G.time);
+  $('skillBtn').textContent = cd > 0 ? `缓滞冷却 ${cd.toFixed(0)}s` : '时间缓滞 [Q]';
+  $('skillBtn').disabled = cd > 0 || G.state !== 'wave';
+  refreshIntel(); refreshSel();
+}
+function refreshSel() {
+  const p = $('selPanel');
+  const s = G.selected;
+  if (!s || !s.tower) { p.style.display = 'none'; return; }
+  p.style.display = 'block';
+  const t = s.tower, def = TOWERS[t.type], lv = t.level;
+  $('selInfo').innerHTML = `
+    <div class="row"><span>型号</span><b style="color:${def.color}">${def.name} Lv.${lv}</b></div>
+    <div class="row"><span>伤害 / 射速</span><b>${def.dmg[lv - 1]} / ${def.cd[lv - 1]}s</b></div>
+    <div class="row"><span>射程</span><b>${def.range}</b></div>
+    <div class="row"><span>克制</span><b class="counter">${def.counter}</b></div>`;
+  const up = $('upgBtn');
+  if (lv >= 3) { up.textContent = '已满级'; up.disabled = true; }
+  else {
+    const c = upgCost(t.type)[lv];
+    up.textContent = `升级 ◈${c}`;
+    up.disabled = G.gold < c;
+    up.onclick = () => {
+      if (G.gold < c) return;
+      G.gold -= c; t.level++; t.invested += c;
+      refreshUI();
+    };
+  }
+  $('sellBtn').textContent = `出售 ◈${Math.floor(t.invested * 0.7)}`;
+  $('sellBtn').onclick = () => {
+    G.gold += Math.floor(t.invested * 0.7);
+    s.tower = null; G.selected = null;
+    refreshUI();
+  };
+}
+function refreshIntel() {
+  const w = G.wave;
+  const list = $('intelList');
+  $('intelTitle').textContent = G.state === 'wave' ? `第 ${w + 1} 波 · 交战中` : `第 ${w + 1} 波 · 战前情报`;
+  list.innerHTML = '';
+  if (w >= WAVES.length) { $('revealAll').style.display = 'none'; return; }
+  let hiddenCount = 0, hiddenCost = 0;
+  G.intel[w].forEach((it, idx) => {
+    const show = it.open || G.state === 'wave'; // 开战后情报自然可见
+    const div = document.createElement('div');
+    div.className = 'intel-item' + (show ? '' : ' hidden-i');
+    div.innerHTML = `<span class="k">${it.k}</span><span class="v">${show ? it.v : '? ? ? ? ?'}</span>`;
+    if (!show) {
+      hiddenCount++; hiddenCost += REVEAL_COST;
+      const b = document.createElement('button');
+      b.textContent = `侦察 ◈${REVEAL_COST}`;
+      b.disabled = G.gold < REVEAL_COST;
+      b.onclick = () => {
+        if (G.gold < REVEAL_COST) return;
+        G.gold -= REVEAL_COST; G.intel[w][idx].open = true; G.revealedThisRun++;
+        refreshUI();
+      };
+      div.appendChild(b);
+    }
+    list.appendChild(div);
+  });
+  const ra = $('revealAll');
+  if (hiddenCount > 1 && G.state === 'prep') {
+    ra.style.display = 'block';
+    ra.textContent = `全部侦察 ◈${hiddenCost}（共 ${hiddenCount} 条）`;
+    ra.disabled = G.gold < hiddenCost;
+    ra.onclick = () => {
+      if (G.gold < hiddenCost) return;
+      G.gold -= hiddenCost;
+      G.intel[w].forEach(i => { if (!i.open) { i.open = true; G.revealedThisRun++; } });
+      refreshUI();
+    };
+  } else ra.style.display = 'none';
+}
+
+/* ================= 波次 ================= */
+function startWave() {
+  if (G.state !== 'prep' || G.wave >= WAVES.length) return;
+  const w = WAVES[G.wave];
+  G.spawnQueue = [];
+  for (const g of w.groups) {
+    for (let i = 0; i < g.n; i++) {
+      G.spawnQueue.push({ time: (g.delay || 0) + i * g.gap, type: g.t });
+    }
+  }
+  G.spawnQueue.sort((a, b) => a.time - b.time);
+  G.spawnTimer = 0;
+  G.state = 'wave';
+  if (G.wave === 2) toast('潜地单位无法被普通塔攻击——没有相位塔就会漏怪！', 4000);
+  refreshUI();
+}
+function spawnEnemy(type, dist = 0) {
+  const base = ENEMIES[type];
+  const sc = WAVES[G.wave].scale;
+  const e = {
+    type, dist, hp: Math.round(base.hp * sc), maxHp: Math.round(base.hp * sc),
+    shield: base.shield ? Math.round(base.shield * sc) : 0,
+    maxShield: base.shield ? Math.round(base.shield * sc) : 0,
+    speed: base.speed * (base.traits.includes('dash') ? 1.6 : 1),
+    slow: 0, slowT: 0, revealT: 0, dead: false,
+    traits: base.traits, r: base.r, color: base.color, bounty: base.bounty,
+  };
+  const p = pathPos(dist);
+  e.x = p.x; e.y = p.y;
+  G.enemies.push(e);
+}
+
+/* ================= 战斗 ================= */
+function canTarget(t, e) {
+  if (e.dead) return false;
+  if (e.traits.includes('phase') && e.revealT <= 0 && t.type !== 'phase') return false;
+  const s = SLOTS[t.slot];
+  return Math.hypot(e.x - s.x, e.y - s.y) <= TOWERS[t.type].range;
+}
+function dealDamage(e, raw, type) {
+  let dmg = raw;
+  if (e.traits.includes('dash') && type === 'pulse') dmg *= 1.5;
+  if (e.shield > 0) {
+    const sd = type === 'prism' ? dmg * 1.5 : dmg * 0.3;
+    e.shield -= sd;
+    if (e.shield < 0) { e.hp += e.shield; e.shield = 0; }
+    return;
+  }
+  if (e.traits.includes('phase') && type === 'phase') dmg *= 1.6;
+  e.hp -= dmg;
+}
+function fire(t, target) {
+  const def = TOWERS[t.type], lv = t.level - 1;
+  const s = SLOTS[t.slot];
+  const dmg = def.dmg[lv];
+  if (t.type === 'nova') {
+    G.effects.push({ kind: 'ring', x: target.x, y: target.y, r: 65, t: 0, ttl: 0.35, color: def.color });
+    for (const e of G.enemies) {
+      if (e.dead || (e.traits.includes('phase') && e.revealT <= 0)) continue;
+      if (Math.hypot(e.x - target.x, e.y - target.y) <= 65) {
+        dealDamage(e, dmg, 'nova');
+        e.slow = Math.max(e.slow, 0.35); e.slowT = 1.6;
+      }
+    }
+  } else {
+    G.effects.push({ kind: 'beam', x1: s.x, y1: s.y, x2: target.x, y2: target.y, t: 0, ttl: 0.12, color: def.color });
+    if (t.type === 'phase') {
+      target.revealT = 4;
+      for (const e of G.enemies) {
+        if (Math.hypot(e.x - target.x, e.y - target.y) <= 90) e.revealT = Math.max(e.revealT, 4);
+      }
+    }
+    dealDamage(target, dmg, t.type);
+  }
+}
+function killCheck() {
+  for (const e of G.enemies) {
+    if (e.dead) continue;
+    if (e.hp <= 0) {
+      e.dead = true;
+      G.gold += e.bounty;
+      G.effects.push({ kind: 'ring', x: e.x, y: e.y, r: e.r + 14, t: 0, ttl: 0.3, color: e.color });
+      if (e.traits.includes('split')) {
+        for (let i = 0; i < 2; i++) spawnEnemy('mini', Math.max(0, e.dist - 6 + i * 12));
+      }
+    }
+  }
+  G.enemies = G.enemies.filter(e => !e.dead);
+}
+
+/* ================= 主循环 ================= */
+let lastTs = 0;
+function loop(ts) {
+  const rawDt = Math.min((ts - lastTs) / 1000, 0.05);
+  lastTs = ts;
+  if (G.state === 'wave') update(rawDt * G.speed);
+  draw();
+  requestAnimationFrame(loop);
+}
+function update(dt) {
+  G.time += dt;
+  // 出怪
+  G.spawnTimer += dt;
+  while (G.spawnQueue.length && G.spawnQueue[0].time <= G.spawnTimer) {
+    spawnEnemy(G.spawnQueue.shift().type);
+  }
+  // 敌人移动
+  const globalSlow = G.time < G.slowUntil ? 0.6 : 0;
+  for (const e of G.enemies) {
+    if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) e.slow = 0; }
+    if (e.revealT > 0) e.revealT -= dt;
+    const sp = e.speed * (1 - Math.max(e.slow, globalSlow));
+    e.dist += sp * dt;
+    if (e.dist >= PATH_LEN) {
+      e.dead = true;
+      const loss = e.type === 'boss' ? 5 : 1;
+      G.lives -= loss;
+      G.effects.push({ kind: 'ring', x: 940, y: 440, r: 40, t: 0, ttl: 0.4, color: '#f87171' });
+      if (G.lives <= 0) { G.lives = 0; return endGame(false); }
+      continue;
+    }
+    const p = pathPos(e.dist);
+    e.x = p.x; e.y = p.y; e.ang = p.ang;
+  }
+  G.enemies = G.enemies.filter(e => !e.dead);
+  // 塔攻击
+  for (const s of SLOTS) {
+    const t = s.tower;
+    if (!t) continue;
+    t.cool -= dt;
+    if (t.cool > 0) continue;
+    let best = null;
+    for (const e of G.enemies) {
+      if (!canTarget(t, e)) continue;
+      if (!best || e.dist > best.dist) best = e;
+    }
+    if (best) {
+      fire(t, best);
+      t.cool = TOWERS[t.type].cd[t.level - 1];
+      t.aimAng = Math.atan2(best.y - s.y, best.x - s.x);
+    } else t.cool = 0.05;
+  }
+  killCheck();
+  // 特效
+  for (const f of G.effects) f.t += dt;
+  G.effects = G.effects.filter(f => f.t < f.ttl);
+  // 波次结束
+  if (!G.spawnQueue.length && !G.enemies.length) {
+    G.wave++;
+    if (G.wave >= WAVES.length) return endGame(true);
+    G.state = 'prep';
+    G.gold += 55;
+    toast(`第 ${G.wave} 波已清空！奖励 ◈55。侦察下一波再布防。`);
+    refreshUI();
+  }
+  // 低频刷新按钮状态
+  if ((G._uiT = (G._uiT || 0) + dt) > 0.5) { G._uiT = 0; refreshUI(); }
+}
+function endGame(won) {
+  G.state = won ? 'won' : 'lost';
+  $('ovTitle').textContent = won ? '防线守住了' : '防线告破';
+  $('ovTitle').style.color = won ? '#22d3ee' : '#f87171';
+  $('ovText').textContent = won
+    ? `通关！剩余完整度 ${G.lives}，本局侦察 ${G.revealedThisRun} 次。试试用更少的侦察次数通关？`
+    : `在第 ${G.wave + 1} 波被突破。回看上一波的情报——是不是漏看了某个词条？`;
+  $('overlay').style.display = 'flex';
+  refreshUI();
+}
+
+/* ================= 渲染 ================= */
+function drawTowerGlyph(c, type, x, y, scale, level) {
+  const col = TOWERS[type].color;
+  c.save(); c.translate(x, y); c.scale(scale, scale);
+  c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1.6;
+  // 六边形基座
+  c.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI / 3 * i - Math.PI / 6;
+    const px = Math.cos(a) * 13, py = Math.sin(a) * 13;
+    i ? c.lineTo(px, py) : c.moveTo(px, py);
+  }
+  c.closePath(); c.globalAlpha = 0.25; c.fill(); c.globalAlpha = 1; c.stroke();
+  c.beginPath();
+  if (type === 'pulse') { c.moveTo(0, -6); c.lineTo(5, 4); c.lineTo(-5, 4); c.closePath(); c.fill(); }
+  else if (type === 'prism') { c.moveTo(0, -7); c.lineTo(5, 0); c.lineTo(0, 7); c.lineTo(-5, 0); c.closePath(); c.fill(); }
+  else if (type === 'phase') { c.arc(0, 0, 5, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.arc(0, 0, 1.8, 0, Math.PI * 2); c.fill(); }
+  else { c.arc(0, 0, 3, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(0, 0, 6.5, 0, Math.PI * 2); c.stroke(); }
+  // 等级点
+  for (let i = 0; i < level; i++) { c.beginPath(); c.arc(-6 + i * 6, 10, 1.4, 0, Math.PI * 2); c.fill(); }
+  c.restore();
+}
+function draw() {
+  ctx.clearRect(0, 0, 960, 600);
+  // 网格
+  ctx.strokeStyle = 'rgba(34,211,238,0.045)'; ctx.lineWidth = 1;
+  for (let x = 0; x <= 960; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 600); ctx.stroke(); }
+  for (let y = 0; y <= 600; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(960, y); ctx.stroke(); }
+  // 路径
+  ctx.lineWidth = 26; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(30,44,64,0.85)';
+  ctx.beginPath(); PATH.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(34,211,238,0.3)';
+  ctx.setLineDash([8, 10]);
+  ctx.beginPath(); PATH.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+  ctx.setLineDash([]);
+  // 入口 / 基地
+  ctx.font = '11px monospace'; ctx.fillStyle = '#7d8fa6';
+  ctx.fillText('入侵入口', 10, 100);
+  ctx.fillStyle = G.lives > 5 ? '#22d3ee' : '#f87171';
+  ctx.fillText('核心基地', 890, 475);
+  ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 2;
+  ctx.strokeRect(928, 424, 26, 32);
+  // 选中塔的射程
+  const selT = G.selected && G.selected.tower;
+  if (selT) {
+    ctx.beginPath(); ctx.arc(G.selected.x, G.selected.y, TOWERS[selT.type].range, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(34,211,238,0.05)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(34,211,238,0.4)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  // 放置预览射程
+  if (G.placing && hoverSlot && !hoverSlot.tower) {
+    ctx.beginPath(); ctx.arc(hoverSlot.x, hoverSlot.y, TOWERS[G.placing].range, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(34,211,238,0.06)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(34,211,238,0.5)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  // 塔位
+  for (const s of SLOTS) {
+    if (!s.tower) {
+      ctx.beginPath(); ctx.arc(s.x, s.y, 15, 0, Math.PI * 2);
+      ctx.strokeStyle = s === hoverSlot && G.placing ? '#22d3ee' : 'rgba(125,143,166,0.4)';
+      ctx.setLineDash([4, 4]); ctx.lineWidth = 1.2; ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(125,143,166,0.5)'; ctx.font = '14px monospace';
+      ctx.textAlign = 'center'; ctx.fillText('+', s.x, s.y + 5); ctx.textAlign = 'left';
+    } else {
+      if (s === G.selected) {
+        ctx.beginPath(); ctx.arc(s.x, s.y, 20, 0, Math.PI * 2);
+        ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+      drawTowerGlyph(ctx, s.tower.type, s.x, s.y, 1.25, s.tower.level);
+    }
+  }
+  // 敌人
+  for (const e of G.enemies) {
+    const phased = e.traits.includes('phase') && e.revealT <= 0;
+    ctx.save(); ctx.translate(e.x, e.y);
+    ctx.globalAlpha = phased ? 0.32 : 1;
+    ctx.strokeStyle = e.color; ctx.fillStyle = e.color; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    if (e.type === 'drone') {
+      ctx.rotate(e.ang || 0);
+      ctx.moveTo(e.r, 0); ctx.lineTo(-e.r * 0.8, e.r * 0.75); ctx.lineTo(-e.r * 0.8, -e.r * 0.75); ctx.closePath();
+      ctx.globalAlpha *= 0.3; ctx.fill(); ctx.globalAlpha = phased ? 0.32 : 1; ctx.stroke();
+    } else if (e.type === 'dart') {
+      ctx.rotate(e.ang || 0);
+      ctx.moveTo(e.r + 3, 0); ctx.lineTo(-e.r, e.r * 0.55); ctx.lineTo(-e.r * 0.4, 0); ctx.lineTo(-e.r, -e.r * 0.55); ctx.closePath(); ctx.fill();
+    } else if (e.type === 'aegis') {
+      ctx.rotate((e.ang || 0));
+      ctx.rect(-e.r * 0.8, -e.r * 0.8, e.r * 1.6, e.r * 1.6);
+      ctx.globalAlpha *= 0.3; ctx.fill(); ctx.globalAlpha = phased ? 0.32 : 1; ctx.stroke();
+    } else if (e.type === 'wraith') {
+      ctx.arc(0, 0, e.r * 0.85, 0, Math.PI * 2);
+      if (phased) ctx.setLineDash([3, 3]);
+      ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(0, 0, e.r * 0.3, 0, Math.PI * 2); ctx.fill();
+    } else if (e.type === 'splitter' || e.type === 'mini') {
+      for (let i = 0; i < 6; i++) {
+        const a = Math.PI / 3 * i;
+        const px = Math.cos(a) * e.r * 0.85, py = Math.sin(a) * e.r * 0.85;
+        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      }
+      ctx.closePath(); ctx.globalAlpha *= 0.3; ctx.fill(); ctx.globalAlpha = phased ? 0.32 : 1; ctx.stroke();
+    } else if (e.type === 'boss') {
+      for (let i = 0; i < 6; i++) {
+        const a = Math.PI / 3 * i + G.time * 0.5;
+        const px = Math.cos(a) * e.r, py = Math.sin(a) * e.r;
+        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      }
+      ctx.closePath(); ctx.globalAlpha = 0.25; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, e.r * 0.45, 0, Math.PI * 2); ctx.fill();
+    }
+    // 护盾外环
+    if (e.shield > 0) {
+      ctx.beginPath(); ctx.arc(0, 0, e.r + 5, 0, Math.PI * 2);
+      ctx.strokeStyle = '#60a5fa'; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.restore();
+    // 血条
+    if (e.hp < e.maxHp || e.shield < e.maxShield) {
+      const w = e.r * 2.2;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(e.x - w / 2, e.y - e.r - 12, w, 3);
+      ctx.fillStyle = '#f87171'; ctx.fillRect(e.x - w / 2, e.y - e.r - 12, w * Math.max(0, e.hp / e.maxHp), 3);
+      if (e.maxShield > 0 && e.shield > 0) {
+        ctx.fillStyle = '#60a5fa'; ctx.fillRect(e.x - w / 2, e.y - e.r - 16, w * (e.shield / e.maxShield), 2);
+      }
+    }
+    // 已揭示标记
+    if (e.traits.includes('phase') && e.revealT > 0) {
+      ctx.fillStyle = '#a78bfa'; ctx.font = '9px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('已揭示', e.x, e.y - e.r - 18); ctx.textAlign = 'left';
+    }
+  }
+  // 特效
+  for (const f of G.effects) {
+    const a = 1 - f.t / f.ttl;
+    if (f.kind === 'beam') {
+      ctx.strokeStyle = f.color; ctx.globalAlpha = a; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (f.kind === 'ring') {
+      ctx.strokeStyle = f.color; ctx.globalAlpha = a; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.4 + 0.6 * (f.t / f.ttl)), 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+  // 全屏缓滞效果
+  if (G.time < G.slowUntil) {
+    ctx.fillStyle = 'rgba(167,139,250,0.05)'; ctx.fillRect(0, 0, 960, 600);
+    ctx.fillStyle = '#a78bfa'; ctx.font = '12px monospace';
+    ctx.fillText('◈ 时间缓滞中', 12, 584);
+  }
+  if (G.state === 'prep') {
+    ctx.fillStyle = 'rgba(125,143,166,0.7)'; ctx.font = '12px monospace';
+    ctx.fillText('布防阶段 — 点击「开始」迎敌', 12, 24);
+  }
+}
+
+/* ================= 交互 ================= */
+let hoverSlot = null;
+function slotAt(mx, my) {
+  return SLOTS.find(s => Math.hypot(mx - s.x, my - s.y) <= 22) || null;
+}
+function canvasPos(ev) {
+  const r = cv.getBoundingClientRect();
+  return [(ev.clientX - r.left) * 960 / r.width, (ev.clientY - r.top) * 600 / r.height];
+}
+cv.addEventListener('mousemove', ev => {
+  const [mx, my] = canvasPos(ev);
+  hoverSlot = slotAt(mx, my);
+});
+cv.addEventListener('click', ev => {
+  if (G.state === 'won' || G.state === 'lost') return;
+  const [mx, my] = canvasPos(ev);
+  const s = slotAt(mx, my);
+  if (!s) { G.selected = null; G.placing = null; buildTowerCards(); refreshSel(); return; }
+  if (s.tower) { G.selected = s; G.placing = null; buildTowerCards(); refreshSel(); return; }
+  if (G.placing) {
+    const def = TOWERS[G.placing];
+    if (G.gold < def.cost) { toast('金币不足'); return; }
+    G.gold -= def.cost;
+    s.tower = { type: G.placing, level: 1, cool: 0, invested: def.cost, slot: SLOTS.indexOf(s) };
+    G.selected = s; G.placing = null;
+    buildTowerCards(); refreshUI();
+  } else {
+    toast('先在右侧选择一种塔');
+  }
+});
+$('waveBtn').onclick = startWave;
+$('speedBtn').onclick = () => { G.speed = G.speed === 1 ? 2 : 1; refreshUI(); };
+$('skillBtn').onclick = useSkill;
+function useSkill() {
+  if (G.state !== 'wave' || G.time < G.skillCD) return;
+  G.slowUntil = G.time + 5;
+  G.skillCD = G.time + 40;
+  refreshUI();
+}
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'q' || ev.key === 'Q') useSkill();
+  if (ev.key === 'Escape') { G.placing = null; G.selected = null; buildTowerCards(); refreshSel(); }
+  if (ev.key === ' ' && G.state === 'prep') { ev.preventDefault(); startWave(); }
+});
+$('restartBtn').onclick = newGame;
+
+newGame();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
