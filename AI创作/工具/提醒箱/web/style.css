@@ -130,6 +130,9 @@ h1 { font-size: 18px; margin: 0; letter-spacing: .3px; font-weight: 700; }
 .bell:hover { color: var(--ink); border-color: var(--line-strong); }
 .bell.on { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, var(--line)); }
 
+/* 右上角按钮组：完成记录 + 开启通知 */
+.top-actions { display: flex; gap: 8px; flex: none; }
+
 /* ---------- 4. 顶部输入区 ---------- */
 
 .composer {
@@ -346,6 +349,20 @@ h1 { font-size: 18px; margin: 0; letter-spacing: .3px; font-weight: 700; }
   background: color-mix(in srgb, var(--danger) 14%, transparent);
   color: var(--danger);
 }
+/* 「已提测」绿色标记 */
+.badge.ok {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+
+/* 工作记录里的备注 */
+.note {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 
 /* 卡片内图片缩略图 */
 .thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
@@ -548,6 +565,67 @@ h1 { font-size: 18px; margin: 0; letter-spacing: .3px; font-weight: 700; }
 }
 
 .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+/* ---------- 工作记录 / 周总结弹层 ---------- */
+
+.log-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.log-body { margin-top: 14px; }
+.log-day + .log-day { margin-top: 16px; }
+.log-day h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: .05em;
+}
+.log-entry {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 9px 12px;
+}
+.log-entry + .log-entry { margin-top: 6px; }
+.log-text {
+  margin: 0;
+  font-size: 13.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.log-entry-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+/* 本周/上周切换时被选中的胶囊按钮 */
+.chip.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+
+/* 「记一笔」表单：只写进周总结，不生成提醒 */
+.log-add {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  padding: 10px;
+  margin-bottom: 14px;
+}
+.log-add textarea,
+.log-add input[type="text"] {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  padding: 8px 10px;
+  outline: none;
+  resize: vertical;
+}
+.log-add input[type="text"] { margin-top: 8px; }
+.log-add textarea:focus,
+.log-add input[type="text"]:focus { border-color: var(--accent); }
+.log-add .crow { margin-top: 10px; }
+.log-tested { display: flex; align-items: center; gap: 4px; }
+#logTime {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  padding: 5px 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-left: auto;
+}
 
 /* 看大图：整屏半透明黑底，点一下就关 */
 #zoomOv { cursor: zoom-out; background: rgba(10, 9, 7, .8); }
