@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>弹珠台 PINBALL</title>
+<style>
+  :root{
+    --bg:#070b14; --panel:#0d1420; --panel2:#111a2a; --line:#1e2c40;
+    --text:#d7e3f0; --dim:#7d8fa6;
+    --cyan:#22d3ee; --purple:#a78bfa; --yellow:#fbbf24; --red:#f87171; --green:#34d399;
+    --mono:"SF Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(900px 520px at 50% -10%, #12283f 0%, rgba(7,11,20,0) 62%),
+      radial-gradient(600px 380px at 88% 110%, #1b1230 0%, rgba(7,11,20,0) 60%),
+      var(--bg);
+    color:var(--text);
+    font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh;padding:20px 14px 40px;
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{max-width:900px;margin:0 auto}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  .logo{font-family:var(--mono);font-size:19px;font-weight:700;letter-spacing:2.5px;color:var(--purple);
+    text-shadow:0 0 18px rgba(167,139,250,.45)}
+  .logo small{display:block;font-size:10px;letter-spacing:4px;color:var(--dim);margin-top:2px;font-weight:400}
+  .stats{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{display:flex;align-items:baseline;gap:7px;padding:6px 12px;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;font-family:var(--mono)}
+  .chip .lbl{font-size:10.5px;color:var(--dim);letter-spacing:1px}
+  .chip b{font-size:15px;font-weight:600;min-width:44px;text-align:right}
+  #score{color:var(--yellow)} #balls{color:var(--cyan)} #best{color:var(--purple)}
+
+  main{display:grid;grid-template-columns:minmax(0,1fr) 268px;gap:16px;align-items:start}
+  @media (max-width:820px){ main{grid-template-columns:1fr} }
+
+  .machine{
+    position:relative;justify-self:center;width:100%;max-width:420px;
+    border:1px solid var(--line);border-radius:16px;padding:10px;
+    background:linear-gradient(180deg,#0e1725,#080d16);
+    box-shadow:0 24px 60px -28px rgba(167,139,250,.4), inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  canvas{display:block;width:100%;height:auto;border-radius:10px;background:#060a11;touch-action:none}
+
+  #overlay{
+    position:absolute;inset:10px;display:none;place-items:center;text-align:center;
+    background:rgba(6,10,17,.88);border-radius:10px;z-index:5;
+  }
+  #overlay.show{display:grid}
+  #overlay h2{font-family:var(--mono);font-size:22px;letter-spacing:3px;color:var(--purple);margin-bottom:6px}
+  #overlay p{color:var(--dim);font-family:var(--mono);font-size:12.5px;margin-bottom:16px}
+
+  aside{display:flex;flex-direction:column;gap:12px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .panel h3{font-family:var(--mono);font-size:11.5px;letter-spacing:2px;color:var(--dim);
+    font-weight:500;margin-bottom:10px;text-transform:uppercase}
+  .panel p{font-size:12.5px;color:var(--dim);line-height:1.85}
+  .panel p b{color:var(--text);font-weight:600}
+  kbd{font-family:var(--mono);font-size:11px;padding:1px 6px;border-radius:5px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--text)}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  button{
+    font:inherit;color:var(--text);cursor:pointer;border-radius:11px;padding:10px 12px;
+    background:var(--panel2);border:1px solid var(--line);font-family:var(--mono);
+    font-size:12.5px;letter-spacing:1px;transition:transform .12s,border-color .18s,background .18s;
+    user-select:none;-webkit-user-select:none;
+  }
+  button:hover{border-color:#2f4a68;background:#152135}
+  button:active,button.held{transform:translateY(1px);border-color:var(--purple);color:var(--purple)}
+  button.primary{grid-column:1 / -1;color:#0f0a1c;border:none;
+    background:linear-gradient(180deg,#c4b5fd,#a78bfa 45%,#7c3aed);
+    box-shadow:0 10px 26px -12px rgba(167,139,250,.8)}
+  .hint{margin-top:10px;font-family:var(--mono);font-size:11.5px;color:var(--dim);text-align:center}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="logo">弹珠台<small>PINBALL</small></div>
+    <div class="stats">
+      <div class="chip"><span class="lbl">得分</span><b id="score">0</b></div>
+      <div class="chip"><span class="lbl">剩球</span><b id="balls">3</b></div>
+      <div class="chip"><span class="lbl">最高</span><b id="best">0</b></div>
+    </div>
+  </div>
+
+  <main>
+    <div class="machine">
+      <canvas id="cv" width="420" height="680"></canvas>
+      <div id="overlay">
+        <div>
+          <h2>球用完了</h2>
+          <p id="ovText">得分 0</p>
+          <button class="primary" id="restartBtn" style="grid-column:auto">再来三球</button>
+        </div>
+      </div>
+    </div>
+
+    <aside>
+      <section class="panel">
+        <h3>操作</h3>
+        <p>
+          <kbd>空格</kbd> 按住蓄力，松开把球射入台面<br>
+          <kbd>←</kbd> / <kbd>A</kbd> 左挡板　<kbd>→</kbd> / <kbd>D</kbd> 右挡板<br>
+          手机可按住右侧按钮代替。
+        </p>
+      </section>
+
+      <section class="panel">
+        <h3>得分</h3>
+        <p>
+          圆形缓冲器 <b>100 分</b>，弹射板 <b>50 分</b>，连续命中还会叠加连击加成。<br>
+          从底部中间漏球即损失一球，三球用完结束。
+        </p>
+      </section>
+
+      <section class="panel">
+        <h3>控制</h3>
+        <div class="btns">
+          <button id="leftBtn">左挡板 ←</button>
+          <button id="rightBtn">右挡板 →</button>
+          <button class="primary" id="launchBtn">按住蓄力发射（空格）</button>
+        </div>
+        <div class="hint">最高分会保存在本机</div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ================= 基础配置 ================= */
+  const W = 420, H = 680;
+  const BALL_R = 8;
+  const GRAVITY = 1500;
+  const STEP = 1 / 240;
+  const LANE_L = 374, LANE_R = 410;      // 右侧发射通道
+  const DRAIN_Y = 672;
+
+  /* ================= 台面几何 ================= */
+  // 外框：左侧墙 + 顶部穹顶 + 右侧通道外墙
+  const SEGMENTS = [];
+  function seg(x1, y1, x2, y2, opt){ SEGMENTS.push(Object.assign({ x1, y1, x2, y2 }, opt || {})); }
+
+  seg(10, 150, 10, 520);                 // 左墙
+  seg(10, 520, 118, 594);                // 左下斜墙
+  seg(374, 150, 374, 640);               // 右侧场墙（兼发射通道内壁）
+  seg(374, 520, 302, 594);               // 右下斜墙
+  seg(LANE_R, 140, LANE_R, 640);         // 通道外墙
+  seg(LANE_L, 640, LANE_R, 640);         // 通道底
+
+  // 顶部穹顶（折线近似）
+  const DOME = [
+    [10, 150], [14, 112], [30, 84], [58, 62], [96, 46],
+    [150, 34], [270, 34], [324, 46], [362, 62], [386, 84], [402, 112], [410, 140]
+  ];
+  for (let i = 0; i < DOME.length - 1; i++){
+    seg(DOME[i][0], DOME[i][1], DOME[i + 1][0], DOME[i + 1][1]);
+  }
+
+  const BUMPERS = [
+    { x: 210, y: 200, r: 30, score: 120, flash: 0 },
+    { x: 136, y: 292, r: 24, score: 100, flash: 0 },
+    { x: 284, y: 292, r: 24, score: 100, flash: 0 }
+  ];
+  const SLINGS = [
+    { x1: 58, y1: 462, x2: 122, y2: 516, flash: 0 },
+    { x1: 362, y1: 462, x2: 298, y2: 516, flash: 0 }
+  ];
+
+  const flippers = [
+    { px: 126, py: 598, len: 62, rest: 0.30, up: -0.52, a: 0.30, omega: 0, pressed: false },
+    { px: 294, py: 598, len: 62, rest: Math.PI - 0.30, up: Math.PI + 0.52, a: Math.PI - 0.30, omega: 0, pressed: false }
+  ];
+
+  /* ================= 状态 ================= */
+  let S;
+  let best = 0;
+  try{ best = parseInt(localStorage.getItem('pinball.best') || '0', 10) || 0; }catch(e){ best = 0; }
+
+  function resetBall(){
+    S.ball = { x: 392, y: 630, vx: 0, vy: 0, r: BALL_R };
+    S.mode = 'ready';
+    S.charge = 0;
+    S.charging = false;
+  }
+
+  function newGame(){
+    S = { score: 0, ballsLeft: 3, ball: null, mode: 'ready', charge: 0, charging: false,
+          time: 0, combo: 0, comboT: 0, effects: [] };
+    resetBall();
+    document.getElementById('overlay').classList.remove('show');
+    updateHUD();
+  }
+
+  /* ================= DOM ================= */
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const $ = id => document.getElementById(id);
+  const scoreEl = $('score'), ballsEl = $('balls'), bestEl = $('best');
+  const overlay = $('overlay'), ovText = $('ovText');
+
+  function updateHUD(){
+    scoreEl.textContent = S.score.toLocaleString('en-US');
+    ballsEl.textContent = S.ballsLeft;
+    bestEl.textContent = best.toLocaleString('en-US');
+  }
+
+  /* ================= 音效 ================= */
+  let audioCtx = null;
+  function tone(freq, dur, type, gain){
+    try{
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type || 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(gain || 0.03, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + dur + 0.02);
+    }catch(e){ /* 音频不可用时静默 */ }
+  }
+
+  /* ================= 碰撞 ================= */
+  function closestOnSeg(px, py, s){
+    const dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+    const len2 = dx * dx + dy * dy;
+    let t = len2 ? ((px - s.x1) * dx + (py - s.y1) * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    return { x: s.x1 + dx * t, y: s.y1 + dy * t };
+  }
+
+  function collideSegment(b, s, rest, kick){
+    const c = closestOnSeg(b.x, b.y, s);
+    let nx = b.x - c.x, ny = b.y - c.y;
+    let d = Math.hypot(nx, ny);
+    const rr = b.r + 2;
+    if (d >= rr) return false;
+    if (d < 0.0001){ nx = 0; ny = -1; d = 1; } else { nx /= d; ny /= d; }
+    b.x = c.x + nx * rr;
+    b.y = c.y + ny * rr;
+    const vn = b.vx * nx + b.vy * ny;
+    if (vn < 0){
+      const e = (rest === undefined ? 0.45 : rest);
+      b.vx -= (1 + e) * vn * nx;
+      b.vy -= (1 + e) * vn * ny;
+      if (kick){
+        b.vx += nx * kick;
+        b.vy += ny * kick;
+      }
+    }
+    return true;
+  }
+
+  function collideBumpers(b){
+    for (const p of BUMPERS){
+      const dx = b.x - p.x, dy = b.y - p.y;
+      const rr = p.r + b.r;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < rr * rr){
+        const d = Math.sqrt(d2) || 0.001;
+        const nx = dx / d, ny = dy / d;
+        b.x = p.x + nx * rr;
+        b.y = p.y + ny * rr;
+        const vn = b.vx * nx + b.vy * ny;
+        if (vn < 0){
+          b.vx -= 1.6 * vn * nx;
+          b.vy -= 1.6 * vn * ny;
+        }
+        // 保证有弹开的力
+        const sp = Math.hypot(b.vx, b.vy);
+        if (sp < 320){
+          b.vx += nx * (320 - sp);
+          b.vy += ny * (320 - sp);
+        }
+        addScore(p.score, nx, ny, p.x, p.y);
+        p.flash = 0.25;
+        tone(520 + Math.random() * 120, 0.09, 'square', 0.035);
+      }
+    }
+  }
+
+  function collideFlipper(b, f){
+    const tipx = f.px + Math.cos(f.a) * f.len;
+    const tipy = f.py + Math.sin(f.a) * f.len;
+    const c = closestOnSeg(b.x, b.y, { x1: f.px, y1: f.py, x2: tipx, y2: tipy });
+    let nx = b.x - c.x, ny = b.y - c.y;
+    let d = Math.hypot(nx, ny);
+    const rr = b.r + 9;
+    if (d >= rr) return;
+    if (d < 0.0001){ nx = 0; ny = -1; d = 1; } else { nx /= d; ny /= d; }
+    b.x = c.x + nx * rr;
+    b.y = c.y + ny * rr;
+
+    // 挡板表面速度（绕支点旋转）
+    const proj = Math.hypot(c.x - f.px, c.y - f.py);
+    const tx = -Math.sin(f.a), ty = Math.cos(f.a);
+    const svx = f.omega * proj * tx;
+    const svy = f.omega * proj * ty;
+
+    let rvx = b.vx - svx, rvy = b.vy - svy;
+    const vn = rvx * nx + rvy * ny;
+    if (vn < 0){
+      rvx -= 1.45 * vn * nx;
+      rvy -= 1.45 * vn * ny;
+      b.vx = rvx + svx;
+      b.vy = rvy + svy;
+    }
+  }
+
+  function collideSlings(b){
+    for (const s of SLINGS){
+      if (collideSegment(b, s, 0.9, 260)){
+        addScore(50, 0, -1, b.x, b.y);
+        s.flash = 0.2;
+        tone(320, 0.07, 'sawtooth', 0.03);
+      }
+    }
+  }
+
+  /* ================= 计分 ================= */
+  function addScore(base, nx, ny, x, y){
+    if (S.comboT > 0) S.combo++;
+    else S.combo = 1;
+    S.comboT = 2.2;
+    const gain = base + (S.combo - 1) * 20;
+    S.score += gain;
+    S.effects.push({ x, y, text: '+' + gain, life: 0.7, vy: -40 });
+    if (S.score > best){
+      best = S.score;
+      try{ localStorage.setItem('pinball.best', String(best)); }catch(e){}
+    }
+    updateHUD();
+  }
+
+  /* ================= 发射 ================= */
+  function launch(){
+    if (S.mode !== 'ready') return;
+    const power = 1320 + 180 * S.charge;
+    S.ball.vx = -16 - Math.random() * 10;
+    S.ball.vy = -power;
+    S.mode = 'play';
+    S.charge = 0;
+    tone(180, 0.14, 'sawtooth', 0.03);
+  }
+
+  function loseBall(){
+    S.ballsLeft--;
+    updateHUD();
+    tone(120, 0.3, 'sawtooth', 0.035);
+    if (S.ballsLeft <= 0){
+      S.mode = 'over';
+      ovText.textContent = '得分 ' + S.score + ' · 最高 ' + best;
+      overlay.classList.add('show');
+    } else {
+      resetBall();
+    }
+  }
+
+  /* ================= 物理 ================= */
+  function updateFlippers(dt){
+    for (const f of flippers){
+      const target = f.pressed ? f.up : f.rest;
+      const prev = f.a;
+      const maxStep = 16 * dt;
+      const diff = target - f.a;
+      if (Math.abs(diff) <= maxStep) f.a = target;
+      else f.a += Math.sign(diff) * maxStep;
+      f.omega = (f.a - prev) / dt;
+    }
+  }
+
+  function physics(dt){
+    S.time += dt;
+    updateFlippers(dt);
+    if (S.comboT > 0) S.comboT -= dt; else S.combo = 0;
+
+    if (S.mode === 'ready' && S.charging){
+      S.charge = Math.min(1, S.charge + dt * 1.15);
+    }
+
+    const b = S.ball;
+    if (!b) return;
+
+    if (S.mode === 'play'){
+      b.vy += GRAVITY * dt;
+      const sp = Math.hypot(b.vx, b.vy);
+      if (sp > 1600){ b.vx *= 1600 / sp; b.vy *= 1600 / sp; }
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+
+      for (const s of SEGMENTS) collideSegment(b, s);
+      collideBumpers(b);
+      collideSlings(b);
+      collideFlipper(b, flippers[0]);
+      collideFlipper(b, flippers[1]);
+
+      // 打回发射通道后重新待发
+      if (b.x > LANE_L + 4 && b.y > 600 && Math.hypot(b.vx, b.vy) < 60){
+        S.mode = 'ready';
+        S.charge = 0;
+        b.x = 392; b.y = 630; b.vx = 0; b.vy = 0;
+      }
+
+      // 掉出底部
+      if (b.y > DRAIN_Y){
+        S.ball = null;
+        loseBall();
+      }
+    } else if (S.mode === 'ready'){
+      // 在通道里等待发射，轻微下坠后贴住底部
+      b.vy += GRAVITY * dt;
+      b.y += b.vy * dt;
+      if (b.y > 630){ b.y = 630; b.vy = 0; b.vx = 0; }
+    }
+
+    // 特效
+    for (let i = S.effects.length - 1; i >= 0; i--){
+      const e = S.effects[i];
+      e.life -= dt;
+      e.y += (e.vy || 0) * dt;
+      if (e.life <= 0) S.effects.splice(i, 1);
+    }
+    for (const p of BUMPERS) if (p.flash > 0) p.flash -= dt;
+    for (const p of SLINGS) if (p.flash > 0) p.flash -= dt;
+  }
+
+  /* ================= 渲染 ================= */
+  function draw(){
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0c1424');
+    g.addColorStop(0.5, '#080e18');
+    g.addColorStop(1, '#0b1018');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // 台面网格装饰
+    ctx.strokeStyle = 'rgba(80,120,170,.07)';
+    ctx.lineWidth = 1;
+    for (let x = 40; x < W; x += 40){
+      ctx.beginPath(); ctx.moveTo(x, 30); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = 60; y < H; y += 40){
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    // 通道
+    ctx.fillStyle = 'rgba(34,211,238,.05)';
+    ctx.fillRect(LANE_L + 2, 150, LANE_R - LANE_L - 2, 490);
+    ctx.fillStyle = 'rgba(34,211,238,.45)';
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'center';
+    ctx.save();
+    ctx.translate(392, 360);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText('按住空格蓄力 · 松开发射', 0, 0);
+    ctx.restore();
+
+    // 发射力度条
+    const barX = LANE_L + 6, barY = 470, barH = 120;
+    ctx.fillStyle = 'rgba(255,255,255,.06)';
+    ctx.fillRect(barX, barY, 7, barH);
+    const ch = barH * (S.mode === 'ready' ? S.charge : 0);
+    const cg = ctx.createLinearGradient(0, barY + barH, 0, barY);
+    cg.addColorStop(0, '#22d3ee');
+    cg.addColorStop(1, '#fbbf24');
+    ctx.fillStyle = cg;
+    ctx.fillRect(barX, barY + barH - ch, 7, ch);
+
+    // 墙体
+    ctx.strokeStyle = '#31465f';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    for (const s of SEGMENTS){
+      if (s.hidden) continue;
+      ctx.beginPath();
+      ctx.moveTo(s.x1, s.y1);
+      ctx.lineTo(s.x2, s.y2);
+      ctx.stroke();
+    }
+    // 穹顶高亮
+    ctx.strokeStyle = 'rgba(34,211,238,.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(DOME[0][0], DOME[0][1]);
+    for (let i = 1; i < DOME.length; i++) ctx.lineTo(DOME[i][0], DOME[i][1]);
+    ctx.stroke();
+
+    // 底部漏球口
+    ctx.strokeStyle = 'rgba(248,113,113,.4)';
+    ctx.setLineDash([5, 6]);
+    ctx.beginPath();
+    ctx.moveTo(76, 618);
+    ctx.lineTo(344, 618);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 弹射板
+    for (const s of SLINGS){
+      ctx.beginPath();
+      ctx.moveTo(s.x1, s.y1);
+      ctx.lineTo(s.x2, s.y2);
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = s.flash > 0 ? '#fde68a' : '#fbbf24';
+      ctx.shadowColor = 'rgba(251,191,36,.8)';
+      ctx.shadowBlur = s.flash > 0 ? 22 : 10;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    // 缓冲器
+    for (const p of BUMPERS){
+      const hot = p.flash > 0;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = hot ? 'rgba(248,113,113,.28)' : 'rgba(34,211,238,.12)';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = hot ? '#f87171' : '#22d3ee';
+      ctx.shadowColor = hot ? 'rgba(248,113,113,.9)' : 'rgba(34,211,238,.75)';
+      ctx.shadowBlur = hot ? 26 : 14;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * 0.42, 0, Math.PI * 2);
+      ctx.fillStyle = hot ? 'rgba(248,113,113,.35)' : 'rgba(34,211,238,.22)';
+      ctx.fill();
+    }
+
+    // 挡板
+    for (const f of flippers){
+      const tipx = f.px + Math.cos(f.a) * f.len;
+      const tipy = f.py + Math.sin(f.a) * f.len;
+      ctx.beginPath();
+      ctx.moveTo(f.px, f.py);
+      ctx.lineTo(tipx, tipy);
+      ctx.lineWidth = 13;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = f.pressed ? '#c4b5fd' : '#a78bfa';
+      ctx.shadowColor = 'rgba(167,139,250,.9)';
+      ctx.shadowBlur = f.pressed ? 26 : 14;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.arc(f.px, f.py, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#3b2a63';
+      ctx.fill();
+    }
+
+    // 弹珠
+    if (S.ball){
+      const b = S.ball;
+      ctx.beginPath();
+      ctx.fillStyle = '#02050a';
+      ctx.shadowColor = 'rgba(34,211,238,.95)';
+      ctx.shadowBlur = 16;
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.fillStyle = '#e8fcff';
+      ctx.arc(b.x, b.y, b.r - 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      ctx.arc(b.x - 2, b.y - 2.5, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 飘分
+    for (const e of S.effects){
+      ctx.globalAlpha = Math.max(0, Math.min(1, e.life));
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 13px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(e.text, e.x, e.y);
+      ctx.globalAlpha = 1;
+    }
+
+    // 连击
+    if (S.combo > 1 && S.comboT > 0){
+      ctx.fillStyle = 'rgba(52,211,153,.9)';
+      ctx.font = 'bold 14px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('COMBO ×' + S.combo, 20, 40);
+    }
+  }
+
+  /* ================= 主循环 ================= */
+  let last = performance.now(), acc = 0;
+  function loop(now){
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    acc += dt;
+    let guard = 0;
+    while (acc >= STEP && guard++ < 12){
+      physics(STEP);
+      acc -= STEP;
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  /* ================= 交互 ================= */
+  function pressLeft(on){ flippers[0].pressed = on; if (on) tone(90, 0.05, 'square', 0.02); }
+  function pressRight(on){ flippers[1].pressed = on; if (on) tone(90, 0.05, 'square', 0.02); }
+
+  function startCharge(){
+    if (S.mode !== 'ready') return;
+    S.charging = true;
+  }
+  function releaseCharge(){
+    if (!S.charging) return;
+    S.charging = false;
+    launch();
+  }
+
+  function bind(){
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Space'){ e.preventDefault(); startCharge(); }
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA'){ e.preventDefault(); pressLeft(true); }
+      if (e.code === 'ArrowRight' || e.code === 'KeyD'){ e.preventDefault(); pressRight(true); }
+      if (e.code === 'KeyR') newGame();
+    });
+    document.addEventListener('keyup', e => {
+      if (e.code === 'Space'){ e.preventDefault(); releaseCharge(); }
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') pressLeft(false);
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') pressRight(false);
+    });
+
+    const lb = $('leftBtn'), rb = $('rightBtn'), launchBtn = $('launchBtn');
+    lb.addEventListener('pointerdown', e => { e.preventDefault(); lb.classList.add('held'); pressLeft(true); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+      lb.addEventListener(ev, () => { lb.classList.remove('held'); pressLeft(false); }));
+    rb.addEventListener('pointerdown', e => { e.preventDefault(); rb.classList.add('held'); pressRight(true); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+      rb.addEventListener(ev, () => { rb.classList.remove('held'); pressRight(false); }));
+    launchBtn.addEventListener('pointerdown', e => { e.preventDefault(); launchBtn.classList.add('held'); startCharge(); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+      launchBtn.addEventListener(ev, () => { launchBtn.classList.remove('held'); releaseCharge(); }));
+
+    $('restartBtn').addEventListener('click', newGame);
+  }
+
+  newGame();
+  bind();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

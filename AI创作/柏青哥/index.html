@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>柏青哥 PACHINKO</title>
+<style>
+  :root{
+    --bg:#070b14; --panel:#0d1420; --panel2:#111a2a; --line:#1e2c40;
+    --text:#d7e3f0; --dim:#7d8fa6;
+    --cyan:#22d3ee; --purple:#a78bfa; --yellow:#fbbf24; --red:#f87171; --green:#34d399;
+    --mono:"SF Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(900px 520px at 50% -10%, #12283f 0%, rgba(7,11,20,0) 62%),
+      radial-gradient(600px 380px at 90% 110%, #2a1633 0%, rgba(7,11,20,0) 60%),
+      var(--bg);
+    color:var(--text);
+    font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh;padding:20px 14px 40px;
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{max-width:900px;margin:0 auto}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  .logo{font-family:var(--mono);font-size:19px;font-weight:700;letter-spacing:2.5px;color:var(--yellow);
+    text-shadow:0 0 18px rgba(251,191,36,.45)}
+  .logo small{display:block;font-size:10px;letter-spacing:4px;color:var(--dim);margin-top:2px;font-weight:400}
+  .stats{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{display:flex;align-items:baseline;gap:7px;padding:6px 12px;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;font-family:var(--mono)}
+  .chip .lbl{font-size:10.5px;color:var(--dim);letter-spacing:1px}
+  .chip b{font-size:15px;font-weight:600;min-width:44px;text-align:right}
+  #score{color:var(--yellow)} #stock{color:var(--cyan)} #combo{color:var(--green)}
+
+  main{display:grid;grid-template-columns:minmax(0,1fr) 268px;gap:16px;align-items:start}
+  @media (max-width:820px){ main{grid-template-columns:1fr} }
+
+  .machine{
+    position:relative;justify-self:center;width:100%;max-width:460px;
+    border:1px solid var(--line);border-radius:16px;padding:10px;
+    background:linear-gradient(180deg,#0e1725,#080d16);
+    box-shadow:0 24px 60px -28px rgba(251,191,36,.35), inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  canvas{display:block;width:100%;height:auto;border-radius:10px;background:#060a11}
+  .fever-tag{
+    position:absolute;top:-13px;left:50%;transform:translateX(-50%);
+    display:none;padding:5px 16px;border-radius:999px;font-family:var(--mono);
+    font-size:11px;letter-spacing:2px;color:#1a1205;
+    background:linear-gradient(180deg,#fde68a,#f59e0b);
+    box-shadow:0 0 22px rgba(251,191,36,.7);
+  }
+  .fever-tag.show{display:block;animation:feverPulse .7s ease-in-out infinite alternate}
+  @keyframes feverPulse{from{filter:brightness(1)}to{filter:brightness(1.35)}}
+
+  #overlay{
+    position:absolute;inset:10px;display:none;place-items:center;text-align:center;
+    background:rgba(6,10,17,.88);border-radius:10px;backdrop-filter:blur(2px);z-index:5;
+  }
+  #overlay.show{display:grid}
+  #overlay h2{font-family:var(--mono);font-size:22px;letter-spacing:3px;color:var(--yellow);margin-bottom:6px}
+  #overlay p{color:var(--dim);font-family:var(--mono);font-size:12.5px;margin-bottom:16px}
+
+  aside{display:flex;flex-direction:column;gap:12px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .panel h3{font-family:var(--mono);font-size:11.5px;letter-spacing:2px;color:var(--dim);
+    font-weight:500;margin-bottom:10px;text-transform:uppercase}
+  .panel p{font-size:12.5px;color:var(--dim);line-height:1.8}
+  .panel p b{color:var(--text);font-weight:600}
+  .prow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--mono);
+    font-size:12px;padding:4px 0;border-bottom:1px dashed rgba(126,160,200,.09)}
+  .prow:last-child{border-bottom:none}
+  .prow .dot{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:8px}
+  .prow .pay{color:var(--yellow)}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  button{
+    font:inherit;color:var(--text);cursor:pointer;border-radius:11px;padding:10px 12px;
+    background:var(--panel2);border:1px solid var(--line);font-family:var(--mono);
+    font-size:12.5px;letter-spacing:1px;
+    transition:transform .12s,border-color .18s,background .18s,box-shadow .18s;
+  }
+  button:hover{border-color:#2f4a68;background:#152135}
+  button:active{transform:translateY(1px)}
+  button.primary{grid-column:1 / -1;color:#1a1205;border:none;
+    background:linear-gradient(180deg,#fde68a,#fbbf24 45%,#d97706);
+    box-shadow:0 10px 26px -12px rgba(251,191,36,.8)}
+  button.active{border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 0 1px rgba(34,211,238,.3)}
+  .hint{margin-top:10px;font-family:var(--mono);font-size:11.5px;color:var(--dim);text-align:center;letter-spacing:.5px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="logo">柏青哥<small>PACHINKO</small></div>
+    <div class="stats">
+      <div class="chip"><span class="lbl">得分</span><b id="score">0</b></div>
+      <div class="chip"><span class="lbl">余玉</span><b id="stock">60</b></div>
+      <div class="chip"><span class="lbl">发球</span><b id="launches">0</b></div>
+      <div class="chip"><span class="lbl">连击</span><b id="combo">0</b></div>
+    </div>
+  </div>
+
+  <main>
+    <div class="machine">
+      <div class="fever-tag" id="feverTag">FEVER · 奖励 ×3</div>
+      <canvas id="cv" width="460" height="760"></canvas>
+      <div id="overlay">
+        <div>
+          <h2>球用完了</h2>
+          <p id="ovText">得分 0</p>
+          <button class="primary" id="restartBtn" style="grid-column:auto">重新开始</button>
+        </div>
+      </div>
+    </div>
+
+    <aside>
+      <section class="panel">
+        <h3>玩法</h3>
+        <p>按 <b>空格</b> 或点「发球」：弹珠从右侧轨道射入顶部，穿过钉阵落入口袋。<br>
+        每发球消耗 <b>1 玉</b>，落袋会返还玉数并计分；连击越高加分越多。玉用完即结束。</p>
+      </section>
+
+      <section class="panel">
+        <h3>奖励口袋</h3>
+        <div id="payList"></div>
+      </section>
+
+      <section class="panel">
+        <h3>操作</h3>
+        <div class="btns">
+          <button class="primary" id="fireBtn">发球（空格）</button>
+          <button id="autoBtn">自动发球</button>
+          <button id="resetBtn">重新开始</button>
+        </div>
+        <div class="hint">中央「大当り」触发 10 秒奖励 ×3</div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ================= 基础配置 ================= */
+  const W = 460, H = 760;
+  const BALL_R = 7;
+  const GRAVITY = 1500;
+  const STEP = 1 / 120;
+  const START_BALLS = 60;
+
+  const POCKET_L = 10, POCKET_R = W - 36, POCKET_N = 7;
+  const PW = (POCKET_R - POCKET_L) / POCKET_N;
+  const POCKETS = [
+    { pay: 0, pts: 10,   label: '',      color: '#475569' },
+    { pay: 0, pts: 20,   label: '',      color: '#475569' },
+    { pay: 1, pts: 100,  label: '×1',    color: '#22d3ee' },
+    { pay: 6, pts: 1500, label: '大当り', color: '#fbbf24', jackpot: true },
+    { pay: 1, pts: 100,  label: '×1',    color: '#22d3ee' },
+    { pay: 0, pts: 20,   label: '',      color: '#475569' },
+    { pay: 0, pts: 10,   label: '',      color: '#475569' }
+  ];
+
+  /* ================= DOM ================= */
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const $ = id => document.getElementById(id);
+  const scoreEl = $('score'), stockEl = $('stock'), launchEl = $('launches'), comboEl = $('combo');
+  const feverTag = $('feverTag'), overlay = $('overlay'), ovText = $('ovText');
+
+  /* ================= 静态碰撞体 ================= */
+  // 轨道：右侧竖直通道，顶部开口后弹珠向左飘入钉阵
+  const LANE_X = W - 36;
+  const SEGMENTS = [
+    { x1: 8,     y1: 14,  x2: 8,     y2: H - 60 },   // 左墙
+    { x1: W - 6, y1: 14,  x2: W - 6, y2: H - 60 },   // 右外墙
+    { x1: 8,     y1: 14,  x2: W - 6, y2: 14 },       // 顶墙
+    { x1: LANE_X, y1: 150, x2: LANE_X, y2: H - 60 }  // 轨道内墙
+  ];
+  for (let i = 1; i < POCKET_N; i++){
+    const x = POCKET_L + i * PW;
+    SEGMENTS.push({ x1: x, y1: H - 160, x2: x, y2: H - 20, thin: true });
+  }
+
+  const PEGS = [];
+  for (let row = 0, y = 200; y <= 555; row++, y += 34){
+    const offset = row % 2 ? 19 : 0;
+    for (let x = 28 + offset; x <= POCKET_R - 12; x += 38){
+      PEGS.push({ x, y, r: 4.5 });
+    }
+  }
+
+  /* ================= 状态 ================= */
+  let S;
+  let soundOn = true;
+
+  function reset(){
+    S = {
+      score: 0, stock: START_BALLS, launches: 0, hits: 0,
+      combo: 0, bestCombo: 0, feverUntil: 0,
+      time: 0, balls: [], effects: [],
+      auto: false, nextAuto: 0, over: false
+    };
+    overlay.classList.remove('show');
+    $('autoBtn').classList.remove('active');
+    updateHUD();
+    draw();
+  }
+
+  /* ================= 音效 ================= */
+  let audioCtx = null, lastTick = 0;
+  function tone(freq, dur, type, gain, delay){
+    if (!soundOn) return;
+    try{
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const t = audioCtx.currentTime + (delay || 0);
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type || 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(gain || 0.03, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + dur + 0.03);
+    }catch(e){ /* 音频不可用时静默 */ }
+  }
+  function pegTick(){
+    const now = performance.now();
+    if (now - lastTick < 45) return;   // 控制叮叮声密度
+    lastTick = now;
+    tone(700 + Math.random() * 500, 0.05, 'square', 0.012);
+  }
+
+  /* ================= 发球 ================= */
+  function fire(){
+    if (S.over || S.stock <= 0 || S.balls.length >= 14) return;
+    S.stock--;
+    S.launches++;
+    S.balls.push({
+      x: W - 21, y: H - 50,
+      vx: -120 - Math.random() * 40,
+      vy: -1320 - Math.random() * 30,
+      r: BALL_R, trail: []
+    });
+    tone(220, 0.09, 'sawtooth', 0.02);
+    updateHUD();
+  }
+
+  /* ================= 物理 ================= */
+  function collideSegment(b, s, rest){
+    const dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+    const len2 = dx * dx + dy * dy;
+    let t = len2 ? ((b.x - s.x1) * dx + (b.y - s.y1) * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const cx = s.x1 + dx * t, cy = s.y1 + dy * t;
+    let nx = b.x - cx, ny = b.y - cy;
+    let d = Math.hypot(nx, ny);
+    const rr = b.r + (s.thin ? 2 : 3);
+    if (d >= rr) return;
+    if (d < 0.0001){ nx = 0; ny = -1; d = 1; } else { nx /= d; ny /= d; }
+    b.x = cx + nx * rr;
+    b.y = cy + ny * rr;
+    const vn = b.vx * nx + b.vy * ny;
+    if (vn < 0){
+      b.vx -= (1 + (rest === undefined ? 0.5 : rest)) * vn * nx;
+      b.vy -= (1 + (rest === undefined ? 0.5 : rest)) * vn * ny;
+    }
+  }
+
+  function physics(dt){
+    S.time += dt;
+
+    // 自动发球
+    if (S.auto && S.time >= S.nextAuto){
+      S.nextAuto = S.time + 0.55;
+      fire();
+    }
+
+    for (let i = S.balls.length - 1; i >= 0; i--){
+      const b = S.balls[i];
+      b.vy += GRAVITY * dt;
+      b.vx *= 0.999;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+
+      // 限速，避免穿透
+      const sp = Math.hypot(b.vx, b.vy);
+      if (sp > 1400){ b.vx *= 1400 / sp; b.vy *= 1400 / sp; }
+
+      // 钉柱碰撞
+      for (let k = 0; k < PEGS.length; k++){
+        const p = PEGS[k];
+        const dx = b.x - p.x, dy = b.y - p.y;
+        const rr = p.r + b.r;
+        if (dx * dx + dy * dy < rr * rr){
+          const d = Math.hypot(dx, dy) || 0.001;
+          const nx = dx / d, ny = dy / d;
+          b.x = p.x + nx * rr;
+          b.y = p.y + ny * rr;
+          const vn = b.vx * nx + b.vy * ny;
+          if (vn < 0){
+            b.vx -= 1.72 * vn * nx;
+            b.vy -= 1.72 * vn * ny;
+          }
+          // 少量随机扰动，避免完全对称卡死
+          b.vx += (Math.random() - 0.5) * 46;
+          b.vy += (Math.random() - 0.5) * 18;
+          pegTick();
+        }
+      }
+
+      // 墙体与隔板
+      for (let k = 0; k < SEGMENTS.length; k++) collideSegment(b, SEGMENTS[k]);
+
+      // 入袋判定
+      if (b.y > H - 40){
+        let idx = Math.floor((b.x - POCKET_L) / PW);
+        idx = Math.max(0, Math.min(POCKET_N - 1, idx));
+        award(idx, b.x);
+        S.balls.splice(i, 1);
+        continue;
+      }
+      if (b.x < -40 || b.x > W + 40 || b.y > H + 60) S.balls.splice(i, 1);
+    }
+
+    // 结束判定
+    if (!S.over && S.stock <= 0 && S.balls.length === 0){
+      S.over = true;
+      ovText.textContent = '得分 ' + S.score + ' · 最高连击 ' + S.bestCombo + ' · 发球 ' + S.launches;
+      overlay.classList.add('show');
+    }
+
+    // 特效寿命
+    for (let i = S.effects.length - 1; i >= 0; i--){
+      const e = S.effects[i];
+      e.life -= dt;
+      e.y -= 26 * dt;
+      if (e.life <= 0) S.effects.splice(i, 1);
+    }
+  }
+
+  /* ================= 结算 ================= */
+  function award(idx, x){
+    const p = POCKETS[idx];
+    const fever = S.time < S.feverUntil;
+    const mult = fever ? 3 : 1;
+    const pay = p.pay * mult;
+    const pts = p.pts * mult;
+
+    if (p.pay > 0){
+      S.hits++;
+      S.combo++;
+      S.bestCombo = Math.max(S.bestCombo, S.combo);
+    } else {
+      S.combo = 0;
+    }
+
+    S.stock += pay;
+    S.score += pts + S.combo * 10;
+
+    if (p.jackpot){
+      S.feverUntil = S.time + 10;
+      S.score += 500;
+      feverTag.classList.add('show');
+      tone(523, 0.16, 'triangle', 0.05);
+      tone(784, 0.16, 'triangle', 0.05, 0.12);
+      tone(1046, 0.24, 'triangle', 0.05, 0.24);
+      S.effects.push({ x: W / 2, y: 300, text: '大当り！', color: '#fbbf24', life: 1.6, size: 26 });
+    } else {
+      tone(p.pay > 0 ? 880 : 300, 0.09, 'triangle', 0.03);
+    }
+
+    S.effects.push({
+      x: Math.max(40, Math.min(W - 40, x)),
+      y: H - 120,
+      text: (pay > 0 ? '玉 +' + pay + '  ' : '') + '分 +' + (pts + S.combo * 10),
+      color: p.color,
+      life: 1.1,
+      size: 13
+    });
+
+    if (S.time >= S.feverUntil) feverTag.classList.remove('show');
+    updateHUD();
+  }
+
+  /* ================= 渲染 ================= */
+  function draw(){
+    // 背景
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0a1320');
+    g.addColorStop(0.55, '#070d17');
+    g.addColorStop(1, '#0b1018');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    const fever = S && S.time < S.feverUntil;
+
+    // FEVER 光晕
+    if (fever){
+      const fg = ctx.createRadialGradient(W / 2, H * 0.45, 40, W / 2, H * 0.45, H * 0.7);
+      fg.addColorStop(0, 'rgba(251,191,36,.16)');
+      fg.addColorStop(1, 'rgba(251,191,36,0)');
+      ctx.fillStyle = fg;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 口袋区
+    for (let i = 0; i < POCKET_N; i++){
+      const p = POCKETS[i];
+      const x = POCKET_L + i * PW;
+      ctx.fillStyle = p.pay > 0 ? p.color + '22' : 'rgba(60,80,110,.10)';
+      ctx.fillRect(x, H - 160, PW, 140);
+      ctx.strokeStyle = p.color + (p.pay > 0 ? '88' : '33');
+      ctx.lineWidth = p.jackpot ? 2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x + 0.5, H - 160);
+      ctx.lineTo(x + 0.5, H - 20);
+      ctx.stroke();
+      if (p.label){
+        ctx.fillStyle = p.color;
+        ctx.font = (p.jackpot ? 'bold 15px ' : '12px ') + 'monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(p.label, x + PW / 2, H - 56);
+      }
+    }
+    ctx.strokeStyle = 'rgba(126,160,200,.18)';
+    ctx.beginPath();
+    ctx.moveTo(POCKET_L, H - 160);
+    ctx.lineTo(POCKET_R, H - 160);
+    ctx.stroke();
+
+    // 钉柱
+    for (let i = 0; i < PEGS.length; i++){
+      const p = PEGS[i];
+      ctx.beginPath();
+      ctx.fillStyle = '#9fb4cc';
+      ctx.shadowColor = 'rgba(160,210,255,.85)';
+      ctx.shadowBlur = 8;
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    // 墙体
+    ctx.strokeStyle = '#2b415c';
+    ctx.lineWidth = 3;
+    for (const s of SEGMENTS){
+      ctx.beginPath();
+      ctx.moveTo(s.x1, s.y1);
+      ctx.lineTo(s.x2, s.y2);
+      ctx.stroke();
+    }
+
+    // 轨道提示
+    ctx.fillStyle = 'rgba(34,211,238,.06)';
+    ctx.fillRect(LANE_X + 2, 150, W - 8 - LANE_X - 2, H - 210);
+    ctx.strokeStyle = 'rgba(34,211,238,.22)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([6, 8]);
+    ctx.beginPath();
+    ctx.moveTo(W - 21, H - 46);
+    ctx.lineTo(W - 21, 176);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(34,211,238,.4)';
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('发射轨道', W - 21, H - 26);
+
+    // 弹珠
+    for (const b of S.balls){
+      ctx.beginPath();
+      ctx.fillStyle = '#03070d';
+      ctx.shadowColor = fever ? 'rgba(251,191,36,.9)' : 'rgba(34,211,238,.9)';
+      ctx.shadowBlur = 14;
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.fillStyle = fever ? '#fde68a' : '#e6fbff';
+      ctx.arc(b.x, b.y, b.r - 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      ctx.arc(b.x - 1.8, b.y - 2.2, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 飘字
+    for (const e of S.effects){
+      ctx.globalAlpha = Math.max(0, Math.min(1, e.life));
+      ctx.fillStyle = e.color;
+      ctx.font = 'bold ' + (e.size || 13) + 'px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(e.text, e.x, e.y);
+      ctx.globalAlpha = 1;
+    }
+
+    // 余玉提示
+    if (S && S.stock <= 5 && !S.over && S.balls.length === 0){
+      ctx.fillStyle = 'rgba(251,191,36,.75)';
+      ctx.font = '12px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('余玉不足，下一发后结束', W / 2, H / 2);
+    }
+  }
+
+  function updateHUD(){
+    scoreEl.textContent = S.score.toLocaleString('en-US');
+    stockEl.textContent = S.stock;
+    launchEl.textContent = S.launches;
+    comboEl.textContent = S.combo;
+    if (S.time >= S.feverUntil) feverTag.classList.remove('show');
+  }
+
+  /* ================= 主循环 ================= */
+  let last = performance.now(), acc = 0;
+  function loop(now){
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    acc += dt;
+    let guard = 0;
+    while (acc >= STEP && guard++ < 8){
+      physics(STEP);
+      acc -= STEP;
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  /* ================= 交互 ================= */
+  function toggleAuto(){
+    S.auto = !S.auto;
+    $('autoBtn').classList.toggle('active', S.auto);
+    if (S.auto) S.nextAuto = S.time;
+  }
+
+  function buildPayList(){
+    $('payList').innerHTML = POCKETS.map(p => {
+      const name = p.label ? p.label : '空袋';
+      const pay = p.pay > 0 ? '玉 +' + p.pay + ' · ' + p.pts + ' 分' : p.pts + ' 分';
+      return '<div class="prow"><span><i class="dot" style="background:' + p.color + '"></i>' +
+        name + '</span><span class="pay">' + pay + '</span></div>';
+    }).join('');
+  }
+
+  function bind(){
+    $('fireBtn').addEventListener('click', fire);
+    $('autoBtn').addEventListener('click', toggleAuto);
+    $('resetBtn').addEventListener('click', reset);
+    $('restartBtn').addEventListener('click', reset);
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Space'){ e.preventDefault(); fire(); }
+      if (e.code === 'KeyR') reset();
+    });
+  }
+
+  buildPayList();
+  reset();
+  bind();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

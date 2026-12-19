@@ -11,6 +11,8 @@
 | [提醒箱](提醒箱/) | 本机提醒工具：网页录入提醒，到点页内弹窗，并可推送到企业微信 | Python 标准库 + 原生 HTML/CSS/JS | `python start.py` 或双击 `ReminderBox.exe` | [README](提醒箱/README.md) |
 | [塔防](塔防/) | 情报博弈塔防小游戏：8 波进攻、4 种防御塔、词条克制与金币侦察取舍 | 原生 HTML/CSS/JS + Canvas 2D | 浏览器打开 `塔防/index.html` | [README](塔防/README.md) |
 | [老虎机](老虎机/) | 霓虹风格网页老虎机：3 卷轴 5 条中奖线、金币散射触发免费旋转 | 原生 HTML/CSS/JS + SVG | 浏览器打开 `老虎机/index.html` | [README](老虎机/README.md) |
+| [柏青哥](柏青哥/) | 网页柏青哥：钉阵散射 + 7 个奖励口袋，中央大当り触发 10 秒奖励 ×3 | 原生 HTML/CSS/JS + Canvas 2D | 浏览器打开 `柏青哥/index.html` | [README](柏青哥/README.md) |
+| [弹珠台](弹珠台/) | 经典弹珠台：蓄力发射、左右挡板接球、缓冲器连击刷分 | 原生 HTML/CSS/JS + Canvas 2D | 浏览器打开 `弹珠台/index.html` | [README](弹珠台/README.md) |
 
 > 新增项目时，请在上表中补充一行，并在项目目录内提供自己的 `README.md`。
 
