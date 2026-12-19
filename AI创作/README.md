@@ -19,7 +19,7 @@
 
 | 项目 | 说明 | 技术栈 | 启动方式 | 文档 |
 |---|---|---|---|---|
-| [提醒箱](工具/提醒箱/) | 本机提醒工具：网页录入提醒，到点页内弹窗，并可推送到企业微信 | Python 标准库 + 原生 HTML/CSS/JS | `python start.py` 或双击 `ReminderBox.exe` | [README](工具/提醒箱/README.md) |
+| [提醒箱](工具/提醒箱/) | 本机提醒 + 独立工作记录：到点弹窗、企微推送、每周总结 | JDK 11+ / 原生 HTML/CSS/JS | `工具/提醒箱/v0.1-java/start.bat` 或 `./start.sh` | [版本说明](工具/提醒箱/README.md) |
 
 > 新增项目时，请归入 `游戏/` 或 `工具/`，在对应表格中补充一行，并在项目目录内提供自己的 `README.md`。
 
@@ -39,12 +39,12 @@ AI创作/
 │       └── index.html     # 游戏本体（单文件）
 └── 工具/                  # 本地工具
     └── 提醒箱/
-        ├── README.md      # 项目说明（安装、配置、使用、API 等）
-        ├── start.py       # 启动入口
-        ├── server/        # 后端代码
-        ├── web/           # 前端页面
-        ├── scripts/       # 辅助脚本（开机自启等）
-        └── data/          # 运行数据（不入库）
+        ├── README.md      # 版本索引
+        ├── v0.1-java/     # 当前维护：Java 11+ 后端、前端与构建脚本
+        │   ├── src/       # Java 源码
+        │   ├── web/       # 前端页面（打包进 JAR）
+        │   └── build/     # 编译产物（不入库）
+        └── v0.0-python/   # 已封存的 Python 版完整源码
 ```
 
 约定：
@@ -70,11 +70,11 @@ cd 游戏/塔防
 open index.html      # macOS；Windows 双击 index.html 亦可
 ```
 
-工具类以提醒箱为例：
+工具类以提醒箱 Java 版为例：
 
 ```bash
-cd 工具/提醒箱
-python start.py
+cd 工具/提醒箱/v0.1-java
+./start.sh          # Windows 双击 start.bat
 ```
 
 然后浏览器打开 `http://127.0.0.1:8765`。
