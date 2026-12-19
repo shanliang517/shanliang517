@@ -616,6 +616,8 @@ h1 { font-size: 18px; margin: 0; letter-spacing: .3px; font-weight: 700; }
 .log-add textarea:focus,
 .log-add input[type="text"]:focus { border-color: var(--accent); }
 .log-add .crow { margin-top: 10px; }
+.log-add .log-file-row { margin-top: 8px; }
+.log-add .pending { padding: 8px 0 0; }
 .log-tested { display: flex; align-items: center; gap: 4px; }
 #logTime {
   border: 1px solid var(--line);

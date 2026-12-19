@@ -116,6 +116,12 @@
     <div class="log-add">
       <textarea id="logText" rows="2" placeholder="完成了什么？例如：修复订单页金额精度问题"></textarea>
       <input id="logNote" type="text" placeholder="备注（可选）：补充用例、影响范围等">
+      <div class="crow log-file-row">
+        <label class="btn ghost" for="logFile">＋ 图片</label>
+        <input id="logFile" type="file" accept="image/*" multiple hidden>
+        <span class="hint">也可以直接粘贴截图</span>
+      </div>
+      <div class="pending" id="logPending" hidden></div>
       <div class="crow">
         <label class="hint log-tested"><input type="checkbox" id="logTested"> 已提测</label>
         <input type="datetime-local" id="logTime" title="完成时间，默认现在，可改用于补记">
