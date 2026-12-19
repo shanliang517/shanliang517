@@ -23,7 +23,11 @@
         <p class="sub" id="statLine">先把要记的事丢进来，到点叫你。</p>
       </div>
     </div>
-    <button class="bell" id="notifyBtn" title="允许后，切到别的标签页也能收到提醒">🔔 开启通知</button>
+    <div class="top-actions">
+      <!-- 完成记录：独立记录每周完成事项，一键复制周总结 -->
+      <button class="bell" id="logBtn" title="查看工作记录并复制周总结">📋 完成记录</button>
+      <button class="bell" id="notifyBtn" title="允许后，切到别的标签页也能收到提醒">🔔 开启通知</button>
+    </div>
   </header>
 
   <!-- ========== 输入区：写内容、贴图片、选时间 ========== -->
@@ -96,6 +100,39 @@
     <div class="row-end">
       <button class="btn" id="editCancel">取消</button>
       <button class="btn primary" id="editSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 工作记录 / 周总结弹层（和提醒列表完全独立） ========== -->
+<div class="overlay" id="logOv" hidden>
+  <div class="sheet" role="dialog">
+    <div class="log-head">
+      <h3>📋 完成记录</h3>
+      <button class="ico" id="logClose" title="关闭">✕</button>
+    </div>
+
+    <!-- 记一笔：只写进周总结，不会变成提醒 -->
+    <div class="log-add">
+      <textarea id="logText" rows="2" placeholder="完成了什么？例如：修复订单页金额精度问题"></textarea>
+      <input id="logNote" type="text" placeholder="备注（可选）：补充用例、影响范围等">
+      <div class="crow">
+        <label class="hint log-tested"><input type="checkbox" id="logTested"> 已提测</label>
+        <input type="datetime-local" id="logTime" title="完成时间，默认现在，可改用于补记">
+        <button class="btn primary" id="logAdd">记一笔</button>
+      </div>
+    </div>
+
+    <div class="crow">
+      <div class="chips" id="logWeek">
+        <button class="chip on" data-week="0">本周</button>
+        <button class="chip" data-week="-1">上周</button>
+      </div>
+      <span class="hint" id="logRange"></span>
+    </div>
+    <div class="log-body" id="logBody"></div>
+    <div class="row-end">
+      <button class="btn primary" id="logCopy">复制周总结</button>
     </div>
   </div>
 </div>

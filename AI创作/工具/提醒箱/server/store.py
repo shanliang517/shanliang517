@@ -23,25 +23,36 @@ class ReminderStore:
 
     def __init__(self):
         self._lock = threading.Lock()
-        self.items = []   # 当前所有条目：每项是 dict，含 id/text/dueAt/done/images
-        self.sent = {}    # 已推送记录：键是 "条目id@到期时间"，值是推送时的秒级时间戳
+        self.items = []    # 待提醒条目：每项是 dict，含 id/text/dueAt/done/images
+        self.records = []  # 工作记录：id/text/doneAt/doneNote/tested，用于周二周总结
+        self.sent = {}     # 已推送记录：键是 "条目id@到期时间" 或 "weekly@上周一日期"
 
     def load(self):
         """服务启动时，把上次的条目和推送记录从磁盘读回内存。"""
         stored = load_json(STORE_FILE, {}) or {}
         self.items = stored.get("items") or []
+        self.records = stored.get("records") or []
         self.sent = load_json(SENT_FILE, {}) or {}
 
-    def replace_items(self, new_items):
+    def replace_items(self, new_items, records=None):
         """用页面刚同步上来的列表整体替换内存数据，并写入 store.json。
 
         为什么用「整体替换」而不是「逐条合并」？
         因为页面里的数据才是准的（用户可能在页面里删了、改了、完成了），
         服务端只做「影子副本」，整体覆盖最不容易出现两边不一致。
+
+        records 是独立的工作记录（含完成时间/备注/是否提测），
+        和待提醒条目分开放，周二生成周总结时直接按完成时间筛选。
         """
         with self._lock:
-            self.items[:] = new_items  # 原地修改，保证其它地方持有的列表引用仍然有效
-            save_json(STORE_FILE, {"items": self.items, "updatedAt": int(time.time())})
+            self.items[:] = new_items   # 原地修改，保证其它地方持有的列表引用仍然有效
+            if records is not None:     # 旧版页面不带 records 字段时保留原数据
+                self.records[:] = records
+            save_json(STORE_FILE, {
+                "items": self.items,
+                "records": self.records,
+                "updatedAt": int(time.time()),
+            })
 
     def count(self):
         """当前条目数量，用于 /api/health 给页面显示状态。"""
@@ -60,6 +71,18 @@ class ReminderStore:
                 for item in self.items
                 if not item.get("done") and item.get("dueAt") and item["dueAt"] <= now_ms
             ]
+
+    def records_between(self, start_ms, end_ms):
+        """取出完成时间落在 [start_ms, end_ms) 内的记录，按完成时间正序。
+
+        周总结按时间先后罗列，读起来才是「这周一路做了什么」。
+        """
+        with self._lock:
+            selected = [
+                dict(r) for r in self.records
+                if r.get("doneAt") and start_ms <= r["doneAt"] < end_ms
+            ]
+        return sorted(selected, key=lambda r: r["doneAt"])
 
     def already_sent(self, key):
         """这个条目在这个时间点是否已经推送过（防重复推送）。"""
