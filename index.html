@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 创作 · 项目导航</title>
+<style>
+  :root{
+    --bg:#070b14; --panel:#0d1420; --panel2:#111a2a; --line:#1e2c40;
+    --text:#d7e3f0; --dim:#7d8fa6;
+    --cyan:#22d3ee; --purple:#a78bfa; --yellow:#fbbf24; --red:#f87171; --green:#34d399;
+    --mono:"SF Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1000px 520px at 50% -10%, #12283f 0%, rgba(7,11,20,0) 62%),
+      radial-gradient(680px 380px at 88% 108%, #1b1230 0%, rgba(7,11,20,0) 60%),
+      var(--bg);
+    color:var(--text);
+    font:14px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh;
+    padding:56px 20px 60px;
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{max-width:980px;margin:0 auto}
+
+  header{margin-bottom:38px}
+  .kicker{
+    font-family:var(--mono);font-size:11px;letter-spacing:4px;color:var(--dim);
+    text-transform:uppercase;margin-bottom:10px;
+  }
+  h1{
+    font-family:var(--mono);font-size:30px;font-weight:700;letter-spacing:3px;
+    color:var(--cyan);text-shadow:0 0 26px rgba(34,211,238,.4);line-height:1.3;
+  }
+  header p{color:var(--dim);margin-top:10px;max-width:560px;font-size:13.5px}
+
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  @media (max-width:720px){ .grid{grid-template-columns:1fr} h1{font-size:23px} }
+
+  a.card{
+    position:relative;display:block;text-decoration:none;color:inherit;
+    background:linear-gradient(180deg,#0e1725,#0a111c);
+    border:1px solid var(--line);border-radius:16px;padding:20px 20px 18px;
+    overflow:hidden;transition:transform .18s,border-color .18s,box-shadow .18s;
+  }
+  a.card::after{
+    content:"";position:absolute;inset:0;border-radius:16px;pointer-events:none;
+    background:radial-gradient(360px 160px at 100% 0%, var(--tint, transparent), transparent 70%);
+    opacity:.55;
+  }
+  a.card:hover{
+    transform:translateY(-3px);border-color:var(--accent);
+    box-shadow:0 20px 46px -28px var(--accent), 0 0 0 1px rgba(255,255,255,.03) inset;
+  }
+  a.card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  .card-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .name{font-family:var(--mono);font-size:17px;font-weight:700;letter-spacing:1.5px;color:var(--accent)}
+  .en{font-family:var(--mono);font-size:10.5px;letter-spacing:2px;color:var(--dim)}
+  .desc{margin-top:9px;font-size:13px;color:var(--dim);min-height:44px}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+  .tag{
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.5px;
+    padding:3px 9px;border-radius:999px;color:var(--dim);
+    border:1px solid var(--line);background:rgba(255,255,255,.02);
+  }
+  .go{
+    margin-top:16px;display:inline-flex;align-items:center;gap:7px;
+    font-family:var(--mono);font-size:12px;letter-spacing:1px;color:var(--accent);
+  }
+  .go span{transition:transform .18s}
+  a.card:hover .go span{transform:translateX(4px)}
+
+  .card.td{--accent:#22d3ee;--tint:rgba(34,211,238,.16)}
+  .card.slot{--accent:#fbbf24;--tint:rgba(251,191,36,.14)}
+  .card.reminder{--accent:#a78bfa;--tint:rgba(167,139,250,.14)}
+
+  .note{
+    margin-top:22px;padding:14px 16px;border:1px dashed var(--line);border-radius:12px;
+    font-size:12.5px;color:var(--dim);
+  }
+  .note b{color:var(--text);font-weight:600}
+  .note code{
+    font-family:var(--mono);font-size:11.5px;color:var(--cyan);
+    background:rgba(34,211,238,.08);padding:1px 6px;border-radius:5px;
+  }
+  footer{
+    margin-top:34px;padding-top:16px;border-top:1px solid var(--line);
+    display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--dim);
+  }
+  footer a{color:var(--dim);text-decoration:none;border-bottom:1px dashed rgba(125,143,166,.4)}
+  footer a:hover{color:var(--cyan);border-color:var(--cyan)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="kicker">AI 创作 · Index</div>
+    <h1>项目导航</h1>
+    <p>日常用 AI 做的小工具与小游戏，均为纯前端单文件，点开即用。每个项目在 <code>AI创作/</code> 下有独立目录与说明。</p>
+  </header>
+
+  <div class="grid">
+    <a class="card td" href="AI创作/塔防/index.html">
+      <div class="card-head">
+        <span class="name">信号防线</span>
+        <span class="en">SIGNAL LINE</span>
+      </div>
+      <div class="desc">情报博弈塔防：防守 8 波进攻，敌人词条默认被迷雾遮住，花金币侦察还是赌一把布防？</div>
+      <div class="tags">
+        <span class="tag">塔防</span>
+        <span class="tag">Canvas 2D</span>
+        <span class="tag">4 塔 / 4 词条</span>
+      </div>
+      <div class="go">开始游戏 <span>→</span></div>
+    </a>
+
+    <a class="card slot" href="AI创作/老虎机/index.html">
+      <div class="card-head">
+        <span class="name">幸运老虎机</span>
+        <span class="en">LUCKY SEVENS</span>
+      </div>
+      <div class="desc">霓虹风格老虎机：3 卷轴 5 条中奖线，金币散射触发免费旋转，输光可补给继续。</div>
+      <div class="tags">
+        <span class="tag">老虎机</span>
+        <span class="tag">3×3 卷轴</span>
+        <span class="tag">免费旋转</span>
+      </div>
+      <div class="go">开始游戏 <span>→</span></div>
+    </a>
+
+    <a class="card reminder" href="AI创作/提醒箱/README.md">
+      <div class="card-head">
+        <span class="name">提醒箱</span>
+        <span class="en">REMINDER BOX</span>
+      </div>
+      <div class="desc">本机提醒工具：网页录入提醒，到点页内弹窗，并可推送到企业微信。需在本地启动 Python 服务。</div>
+      <div class="tags">
+        <span class="tag">本地工具</span>
+        <span class="tag">Python 标准库</span>
+        <span class="tag">企微推送</span>
+      </div>
+      <div class="go">查看说明 <span>→</span></div>
+    </a>
+  </div>
+
+  <div class="note">
+    <b>本地预览：</b>在仓库根目录执行 <code>python3 -m http.server 8000</code>，访问 <code>http://127.0.0.1:8000</code> 即可从本页进入各项目。
+    提醒箱是本地服务类项目，需要另行 <code>cd AI创作/提醒箱 &amp;&amp; python start.py</code> 启动。
+  </div>
+
+  <footer>
+    <span>AI创作 · 单文件前端项目合集</span>
+    <a href="AI创作/README.md">项目索引 README</a>
+  </footer>
+</div>
+</body>
+</html>
