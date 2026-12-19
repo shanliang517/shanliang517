@@ -34,7 +34,7 @@ public final class Main {
                 log.info("已生成 config.json，填入 webhook_url 即可开启企微推送");
             }
 
-            Store store = new Store(config.storeFile(), config.sentFile(), log);
+            Store store = new Store(config.storeFile(), config.sentFile(), config.tasksFile(), log);
             store.load();
 
             HttpApi httpApi = new HttpApi(config.port(), store, config, log);

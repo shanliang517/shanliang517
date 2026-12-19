@@ -1,69 +1,66 @@
 # 提醒箱 v0.1（Java 版）
 
-这是提醒箱的 Java 实现：原生网页负责录入和展示，本地 Java 服务负责托管页面、保存同步数据，并在页面关闭后继续检查到期提醒、推送到企业微信群机器人。
+本机提醒与周任务工具，包含两个页面：
 
-后端只使用 JDK 标准库和 JDK 自带的 `com.sun.net.httpserver`，不使用 Spring、Maven 或任何第三方依赖。`web/` 从 `v0.0-python/web` 原样复制，页面功能不变。
+| 页面 | 地址 | 用途 |
+|---|---|---|
+| 提醒 | `http://127.0.0.1:8765/` | 每天的工作杂事，到点页内弹窗、企微推送 |
+| 周任务 | `http://127.0.0.1:8765/tasks` | 按周记录任务、测试、反馈与归档，周二汇总 |
+
+后端只使用 JDK 标准库和 `com.sun.net.httpserver`，不使用 Spring、Maven 或第三方依赖。页面资源打包在 JAR 内，运行不依赖外置 `web/` 目录。
 
 ## 1. 环境要求
 
-- JDK 8 或更新版本，需同时提供 `java`、`javac`、`jar` 命令；
+- JDK 8 或更新版本，需要 `java`、`javac`、`jar`；
 - Chrome、Edge、Firefox 等现代浏览器；
-- 企业微信群机器人 Webhook（可选，不配置也能使用网页和本地同步）。
+- 企业微信群机器人 Webhook（可选）。
 
-构建脚本使用 `javac -source 1.8 -target 1.8`，生成的 class 文件面向 Java 8（字节码 major 52），JDK 8 自己也能构建。输入流读取、进程启动和 `jar cfe` 均使用 Java 8 可用写法；当前开发环境使用 OpenJDK 25 构建验证。
+构建使用 `javac -source 1.8 -target 1.8`，生成 Java 8 字节码（major 52），JDK 8 自身也能构建。
 
 ## 2. 构建与运行
 
-### Linux / macOS
+Linux / macOS：
 
 ```bash
 chmod +x build.sh start.sh
 ./start.sh
 ```
 
-`start.sh` 会先重新构建，再启动服务。只构建时运行：
-
-```bash
-./build.sh
-```
-
-### Windows
-
-双击 `start.bat`，或在命令提示符中执行：
+Windows 双击 `start.bat`，或执行：
 
 ```bat
 start.bat
 ```
 
-只构建时执行 `build.bat`。两个 bat 文件均为 ASCII 文本和 CRLF 换行。
+只构建：
 
-### 直接运行 jar
+```bash
+./build.sh     # 产物 build/ReminderBox.jar
+```
 
-在本目录执行：
+直接运行：
 
 ```bash
 java -jar build/ReminderBox.jar
-```
-
-启动后默认自动打开系统浏览器，地址为 <http://127.0.0.1:8765>。不希望打开浏览器时：
-
-```bash
 java -jar build/ReminderBox.jar --no-browser
-# 或让启动脚本透传参数
-./start.sh --no-browser
 ```
 
-按 `Ctrl+C` 停止服务。直接运行 jar 时，`config.json` 和 `data/` 创建在**当前工作目录**；推荐从本目录启动。网页资源在 jar 内部，不依赖外置 `web/` 目录。
+启动后自动打开 `http://127.0.0.1:8765`。`config.json` 和 `data/` 创建在**当前工作目录**，建议在本目录启动。
 
 ## 3. 配置
 
-首次启动生成 `config.json`：
+首次启动生成 `config.json`；旧配置缺失的新字段会自动补全并回写。
 
 ```json
 {
   "port": 8765,
   "webhook_url": "",
   "interval_seconds": 15,
+  "daily_reminder": {
+    "enabled": true,
+    "weekdays": [1, 2, 3, 4, 5, 6],
+    "time": "08:30"
+  },
   "weekly_summary": {
     "enabled": true,
     "weekday": 2,
@@ -73,134 +70,180 @@ java -jar build/ReminderBox.jar --no-browser
 ```
 
 | 字段 | 默认值 | 说明 |
-|---|---:|---|
-| `port` | `8765` | 本地 HTTP 端口，仅绑定 `127.0.0.1` |
-| `webhook_url` | 空字符串 | 企业微信群机器人地址；留空则不发企微消息 |
-| `interval_seconds` | `15` | 后台扫描间隔，运行时最小按 5 秒处理 |
-| `weekly_summary.enabled` | `true` | 是否启用周总结 |
-| `weekly_summary.weekday` | `2` | 1～7 分别表示周一至周日 |
-| `weekly_summary.time` | `09:30` | 24 小时制，到点后的第一轮检查触发 |
-
-修改配置后需重启服务。已有配置缺少字段时使用默认值；配置损坏会写日志，并临时使用默认值，不自动覆盖原文件。
-
-企业微信配置方法：群设置 → 群机器人 → 添加机器人 → 复制 Webhook，填入 `webhook_url` 后重启。Webhook 属于凭据，请勿分享或提交到公开仓库。
-
-## 4. 数据文件
-
-| 文件 | 用途 |
-|---|---|
-| `data/store.json` | 保存页面同步的 `items`、`records` 和同步时间 |
-| `data/sent.json` | 保存提醒及周总结的已发送键，重启后仍防重 |
-| `data/service.log` | 运行与错误日志；超过 1 MB 轮转为 `service.log.1` |
-
-同步采用整体替换：浏览器中的提醒列表是准本，新增、修改、删除都会通过下一次同步覆盖服务端副本。`records` 省略或为 `null` 时保留已有工作记录，以兼容旧页面。
-
-## 5. HTTP API
-
-服务只监听回环地址。所有响应带 `Cache-Control: no-store` 和 CORS 头，支持 `OPTIONS` 预检。
-
-### 静态页面
-
-| 方法 | 路径 | 内容 |
 |---|---|---|
-| GET | `/`、`/index.html` | 提醒箱页面 |
-| GET | `/style.css` | 页面样式 |
-| GET | `/app.js` | 页面逻辑 |
-| GET | `/icon.svg` | SVG 图标 |
+| `port` | 8765 | 本地网页端口 |
+| `webhook_url` | 空 | 企微群机器人地址，留空则不推送 |
+| `interval_seconds` | 15 | 后台检查间隔，最小 5 秒 |
+| `daily_reminder.enabled` | true | 是否发送每日填写提醒 |
+| `daily_reminder.weekdays` | 1～6 | 1～7 表示周一至周日，默认周一至周六 |
+| `daily_reminder.time` | 08:30 | 每日提醒时间，到点后的下一轮检查触发 |
+| `weekly_summary.enabled` | true | 是否发送周任务汇总 |
+| `weekly_summary.weekday` | 2 | 默认周二 |
+| `weekly_summary.time` | 09:30 | 周汇总时间 |
 
-这些文件通过 classpath 读取并打入 jar，而不是从任意文件路径读取。
+企业微信群机器人：群设置 → 群机器人 → 添加机器人 → 复制 Webhook 填入 `webhook_url`，重启服务。
+
+## 4. 周任务
+
+### 4.1 状态流转
+
+```text
+待完成 --完成--> 待开发测试 --提测--> 已提测
+已提测 --填写反馈--> 反馈解决中 --反馈提测--> 已提测
+已提测 / 反馈解决中 --完成--> 归档
+```
+
+- 新增任务默认「待完成」；新增时勾选「已提测」则直接进入「已提测」；
+- 「反馈」可填写文字和截图，保存后进入「反馈解决中」；
+- 「反馈提测」会**更新提测时间**，任务随之移动到新的一周；
+- 「完成」在测试/反馈阶段表示归档，归档后不再有状态按钮；
+- 每条任务都提供「删除」，删除前会确认，并清理其它任务对它的关联。
+
+### 4.2 周归属
+
+按任务**最后一次进入「已提测」的时间 `testedAt`** 归周，一周从周一开始、周日结束。
+
+- 没有 `testedAt` 的「待完成 / 待开发测试」进入「进行中」，不参与周统计；
+- 跨周仍未归档的任务也会留在「进行中」，避免切换周后找不到；
+- 反馈不会改变周归属，只有「提测 / 反馈提测」会刷新 `testedAt`；
+- 页面支持本周 / 上周切换，统计本周新增、各状态数量。
+
+### 4.3 新增、反馈与关联
+
+- 新增字段：内容、备注、图片、任务日期、是否已提测、关联旧任务；
+- 图片支持选择、粘贴、拖拽，保存前压缩；
+- 反馈弹层支持文字与多张图片，可查看大图；
+- 关联旧任务可多选，卡片上显示「关联：任务标题」；
+- 「复制周总结」按 `testedAt` 生成本周/上周的纯文本，可直接粘贴进周报。
+
+### 4.4 旧数据迁移
+
+首次打开周任务页且任务为空时，会把旧「完成记录」迁移为周任务：
+
+- 来源：IndexedDB `reminder-box` 的 `logs` 表、localStorage `reminder-box:worklogs`；
+- 迁移后状态「已提测」，`testedAt` 取原完成时间，内容、备注、图片保留；
+- 旧数据不删除；迁移只执行一次，删除任务后不会重新迁回。
+
+## 5. 数据文件
+
+运行数据都在 `data/`：
+
+| 文件 | 说明 |
+|---|---|
+| `tasks.json` | 周任务列表（服务端副本，用于推送） |
+| `store.json` | 提醒列表，以及旧版同步的 `records` |
+| `sent.json` | 去重键：`id@dueAt`、`daily@日期`、`weekly@上周一` |
+| `service.log` | 日志，1 MB 轮转 |
+
+周任务以浏览器 IndexedDB 为主，页面变更后全量同步到 `tasks.json`；浏览器数据为空时会尝试从服务端恢复。
+
+## 6. HTTP API
+
+仅监听 `127.0.0.1`，均返回 JSON。
 
 ### GET /api/health
 
 ```json
-{"ok":true,"webhook":false,"count":2}
+{"ok": true, "webhook": false, "count": 0, "taskCount": 3}
 ```
 
-- `ok`：服务正常；
-- `webhook`：是否配置了非空 Webhook；
-- `count`：当前服务端保存的提醒数。
+### GET /api/tasks
 
-### POST /api/sync
+```json
+{"tasks": [{"id": "...", "text": "...", "status": "tested"}]}
+```
 
-请求示例：
+### POST /api/tasks
 
 ```json
 {
-  "items": [
-    {
-      "id": "lq3k9a2f",
-      "text": "下班前关闭 bug #1234",
-      "dueAt": 1766047200000,
-      "done": false,
-      "images": ["data:image/jpeg;base64,..."]
-    }
-  ],
-  "records": [
+  "tasks": [
     {
       "id": "ab12cd3e",
-      "text": "修复订单页金额精度问题",
-      "doneAt": 1766047200000,
-      "doneNote": "补充了边界用例",
-      "tested": true,
-      "images": []
+      "text": "修复订单页金额精度",
+      "note": "补充 3 条用例",
+      "images": [],
+      "status": "tested",
+      "createdAt": 1766047200000,
+      "updatedAt": 1766047200000,
+      "testedAt": 1766047200000,
+      "archivedAt": null,
+      "feedbacks": [
+        {"id": "f1", "text": "测试发现边界问题", "images": [], "createdAt": 1766047200000}
+      ],
+      "linkedTaskIds": []
     }
   ]
 }
 ```
 
-成功响应：
+全量替换并写入 `data/tasks.json`；非法 JSON、`tasks` 非数组、元素非对象、缺少 `id` 时返回 400。
 
-```json
-{"ok":true,"count":1}
-```
+### POST /api/sync
 
-`dueAt`、`doneAt` 都是本地时间对应的 Unix 毫秒时间戳。`items`、`records` 必须是对象数组；非法 JSON、错误类型或非法数组元素返回 HTTP 400。保存失败返回 HTTP 500。
+提醒页使用，整体替换 `items`；可选的 `records` 为旧版兼容字段，新页面不再发送。
 
-## 6. 推送规则
+### 静态页面
 
-### 到期提醒
+`/`、`/index.html`、`/style.css`、`/app.js`、`/icon.svg`、`/tasks`、`/tasks.html`、`/tasks.js`、`/tasks.css`，均带 `Cache-Control: no-store`。
 
-1. 每隔 `interval_seconds` 扫描一次未完成且 `dueAt <= 当前时间` 的提醒；
-2. 使用 `id@dueAt` 去重，只有企微文本和图片流程成功后才写入该键；
-3. 先发送 markdown 文本，再发送最多前三张图片；
-4. 图片从 dataURL 解码，按企微要求提交原始字节的 base64 和 MD5；单张超过 2 MB、dataURL 或 base64 非法时跳过；
-5. 检查企微 HTTP 状态和响应 JSON 的 `errcode`，业务失败会在下一轮重试并写日志。
+## 7. 推送逻辑
 
-### 每周总结
+### 7.1 到期提醒
 
-- 默认周二 09:30 后第一轮检查触发；
-- 统计上周一 00:00（含）至本周一 00:00（不含）的 `records`，按完成时间正序排列；
-- markdown 包含每条内容、完成日期、`doneNote` 备注和 `tested` 对应的 `【已提测】`；
-- 工作记录图片每条最多三张、整周最多九张；
-- 使用 `weekly@上周一日期` 防重；
-- 上周无记录时不推送，记录日志并标记该周已处理，避免反复判断。
+每 `interval_seconds` 秒扫描未完成且 `dueAt <= 现在` 的提醒，按 `id@dueAt` 去重，推送 markdown 文本和最多 3 张图片；单张图片上限 2 MB，企业微信返回的 `errcode` 必须为 0。
 
-不要同时运行 Python 版与 Java 版，否则同一提醒可能被两个服务分别推送。
+### 7.2 每日填写提醒
 
-## 7. 源码结构
+默认周一至周六 08:30，推送标题「📋 周任务」，内容包含：
+
+- 日期与星期；
+- 提醒填写今日任务；
+- `/tasks` 页面链接；
+- 当前未归档任务数量。
+
+按 `daily@yyyy-MM-dd` 去重，同一天只发一次；未配置 webhook 时不发送、不写去重键。
+
+### 7.3 周二周任务汇总
+
+默认周二 09:30，统计**上周一 00:00 至本周一 00:00 内 `testedAt` 的任务**：
+
+- 标题「📋 周任务」，列出内容、测试日期、当前状态、备注、反馈条数；
+- 任务图片与反馈图片合计最多 9 张；
+- 按 `weekly@上周一日期` 去重；
+- 上周无任务时跳过，仅写日志。
+
+## 8. 目录结构
 
 ```text
 v0.1-java/
 ├── src/main/java/com/reminderbox/
-│   ├── Main.java       # 启动、浏览器打开、退出钩子
-│   ├── Config.java     # 默认配置、字段补全、路径
-│   ├── Store.java      # 线程安全数据仓库、防重记录
-│   ├── Json.java       # 自研 JSON 解析器与序列化器
-│   ├── JsonFile.java   # UTF-8 读写与临时文件原子替换
-│   ├── HttpApi.java    # 静态资源、CORS、health/sync API
-│   ├── WeCom.java      # 企微 markdown、图片、errcode 检查
-│   ├── Scheduler.java  # 到期扫描与周总结调度
-│   └── Log.java        # 控制台/文件日志及轮转
-├── web/                # 从 Python 封存版原样复制的前端
-├── build.sh / build.bat
-├── start.sh / start.bat
+│   ├── Main.java        # 启动入口
+│   ├── Config.java      # 配置与路径
+│   ├── Store.java       # 提醒、任务、去重数据
+│   ├── HttpApi.java     # 静态页面与 API
+│   ├── Scheduler.java   # 到期、每日提醒、周汇总
+│   ├── WeCom.java       # 企微推送
+│   ├── Json.java        # JSON 解析与序列化
+│   ├── JsonFile.java    # JSON 文件读写
+│   ├── Io.java          # Java 8 流工具
+│   └── Log.java         # 日志与轮转
+├── web/
+│   ├── index.html/app.js/style.css/icon.svg  # 提醒页
+│   └── tasks.html/tasks.js/tasks.css         # 周任务页
+├── build.bat / build.sh
+├── start.bat / start.sh
 └── README.md
 ```
 
-构建产物为 `build/ReminderBox.jar`，同时包含 class 文件和 `web/` 资源。
+## 9. 与 v0.0-python 的关系
 
-## 8. 与 Python 封存版的关系
+`v0.0-python` 是已封存的 Python 实现，保留源码、exe 打包和自启脚本，不再新增功能。Java 版沿用其提醒页面、同步协议与数据格式，并新增周任务。
 
-`v0.0-python` 是保留的 Python 封存版，本次 Java 实现不修改它。Java 版沿用其前端、同步协议、数据字段、提醒去重键和周总结格式，便于对照与迁移；但两个版本不会自动合并运行数据，也不应同时运行。
+两个版本不要同时运行，否则会端口冲突并重复推送。迁移时复制 `config.json` 和 `data/` 前建议先备份。
 
-本版没有新增 Python 版的 exe/Inno Setup 打包和开机自启安装功能；跨平台交付物是可执行 jar，运行机器需要安装 JDK 8+。
+## 10. 限制
+
+- 交付物是可执行 JAR，运行机器需要 JDK/JRE 8+；
+- 暂未提供 exe、安装包和开机自启安装器；
+- 周任务暂不支持编辑内容，只支持状态流转、反馈、关联和删除。

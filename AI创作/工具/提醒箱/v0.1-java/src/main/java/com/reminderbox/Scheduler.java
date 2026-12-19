@@ -2,21 +2,26 @@ package com.reminderbox;
 
 import java.io.IOException;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 后台守护线程：每轮先处理到期提醒，再检查周总结。
- * 启动后立即检查一次，因此服务在设定时间之后启动时，也会在首轮补发应发的周总结。
+ * 后台守护线程：每轮先处理到期提醒，再检查每日提醒和周任务汇总。
+ * 启动后立即检查一次，因此服务在设定时间之后启动时，也会在首轮补发应发的推送。
  */
 public final class Scheduler implements AutoCloseable {
+    private static final DateTimeFormatter MONTH_DAY = DateTimeFormatter.ofPattern("MM-dd");
+    private static final String[] WEEKDAYS = {"一", "二", "三", "四", "五", "六", "日"};
+
     private final Store store;
     private final Config config;
     private final WeCom weCom;
     private final Log log;
+    /** 记录「上周无任务」日志的日期，避免同一天每轮检查重复写日志。 */
+    private String lastEmptyWeeklyLog = "";
 
     private volatile boolean running = true;
     private Thread worker;
@@ -66,7 +71,9 @@ public final class Scheduler implements AutoCloseable {
                             TimeUnit.SECONDS.sleep(2);
                         }
                     }
-                    maybeSendWeekly(webhookUrl);
+                    ZonedDateTime now = ZonedDateTime.now();
+                    maybeSendDaily(now, webhookUrl);
+                    maybeSendWeekly(now, webhookUrl);
                 }
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
@@ -86,21 +93,66 @@ public final class Scheduler implements AutoCloseable {
     }
 
     /**
-     * 到达配置的星期与时间后，统计上周一 00:00（含）到本周一 00:00（不含）的记录。
-     * weekly@上周一日期 写入 sent.json，保证同一天多轮检查及服务重启都不重复发送。
+     * 每日提醒：周一至周六（可配置）到达 08:30 后，推送「填写今日任务」并附周任务页面地址。
+     * 使用 daily@yyyy-MM-dd 去重，同一天多轮检查或服务重启都不会重复发送；
+     * 没配置 webhook 时直接跳过，也不写去重键。
+     *
+     * <p>包级可见并接收 now 参数，便于用固定时间做单元测试。</p>
      */
-    private void maybeSendWeekly(String webhookUrl) throws IOException {
-        if (!config.weeklyEnabled()) {
-            return;
+    boolean maybeSendDaily(ZonedDateTime now, String webhookUrl) throws IOException {
+        if (!config.dailyEnabled() || webhookUrl == null || webhookUrl.trim().isEmpty()) {
+            return false;
+        }
+        int weekday = now.getDayOfWeek().getValue();
+        if (!config.dailyWeekdays().contains(Integer.valueOf(weekday))) {
+            return false;
+        }
+        if (now.toLocalTime().isBefore(config.dailyTime())) {
+            return false;
         }
 
-        ZonedDateTime now = ZonedDateTime.now();
-        if (now.getDayOfWeek().getValue() != config.weeklyWeekday()) {
-            return;
+        String key = "daily@" + now.toLocalDate().toString();
+        if (store.alreadySent(key)) {
+            return false;
         }
-        LocalTime currentTime = now.toLocalTime();
-        if (currentTime.isBefore(config.weeklyTime())) {
-            return;
+
+        int unarchived = store.unarchivedTaskCount();
+        String tasksUrl = "http://127.0.0.1:" + config.port() + "/tasks";
+        StringBuilder content = new StringBuilder();
+        content.append("**📋 周任务**\n");
+        content.append("> <font color=\"comment\">")
+                .append(MONTH_DAY.format(now)).append(" 周").append(WEEKDAYS[weekday - 1])
+                .append("</font>");
+        content.append("\n> 记得填写今日任务");
+        content.append("\n> [打开周任务页面](").append(tasksUrl).append(")");
+        if (unarchived > 0) {
+            content.append("\n> <font color=\"comment\">还有 ").append(unarchived)
+                    .append(" 项任务未归档</font>");
+        }
+
+        if (weCom.sendMarkdown(webhookUrl, content.toString())) {
+            store.markSent(key);
+            log.info("已推送今日任务提醒：" + now.toLocalDate() + "，未归档任务 " + unarchived + " 项");
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 到达配置的星期与时间后，统计上周一 00:00（含）到本周一 00:00（不含）内 testedAt 的任务。
+     * weekly@上周一日期 写入 sent.json，保证同一天多轮检查及服务重启都不重复发送。
+     *
+     * <p>包级可见并接收 now 参数，便于用固定时间做单元测试。</p>
+     */
+    boolean maybeSendWeekly(ZonedDateTime now, String webhookUrl) throws IOException {
+        if (!config.weeklyEnabled() || webhookUrl == null || webhookUrl.trim().isEmpty()) {
+            return false;
+        }
+        if (now.getDayOfWeek().getValue() != config.weeklyWeekday()) {
+            return false;
+        }
+        if (now.toLocalTime().isBefore(config.weeklyTime())) {
+            return false;
         }
 
         LocalDate today = now.toLocalDate();
@@ -109,22 +161,27 @@ public final class Scheduler implements AutoCloseable {
         LocalDate lastSunday = thisMonday.minusDays(1L);
         String key = "weekly@" + lastMonday.toString();
         if (store.alreadySent(key)) {
-            return;
+            return false;
         }
 
-        long start = thisMonday.atStartOfDay(now.getZone()).minusDays(7L).toInstant().toEpochMilli();
+        long start = thisMonday.minusDays(7L).atStartOfDay(now.getZone()).toInstant().toEpochMilli();
         long end = thisMonday.atStartOfDay(now.getZone()).toInstant().toEpochMilli();
-        List<Map<String, Object>> records = store.recordsBetween(start, end);
-        if (records.isEmpty()) {
-            // 无记录也标记已处理，避免每 15 秒写一次相同日志；补录后可手动移除该键再发。
-            store.markSent(key);
-            log.info("上周没有工作记录，跳过周总结推送");
-            return;
+        List<Map<String, Object>> tasks = store.tasksBetween(start, end);
+        if (tasks.isEmpty()) {
+            // 不写去重键：用户可能在周二补录上周任务，补录后仍应能推送。
+            // 同一天只在第一次检查时写日志，避免每 15 秒刷屏。
+            if (!today.toString().equals(lastEmptyWeeklyLog)) {
+                lastEmptyWeeklyLog = today.toString();
+                log.info("上周没有已提测任务，跳过周任务汇总推送");
+            }
+            return false;
         }
 
-        if (weCom.sendWeeklySummary(webhookUrl, records, lastMonday, lastSunday)) {
+        if (weCom.sendTaskWeeklySummary(webhookUrl, tasks, lastMonday, lastSunday)) {
             store.markSent(key);
+            return true;
         }
+        return false;
     }
 
     @Override

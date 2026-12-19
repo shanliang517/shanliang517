@@ -31,6 +31,11 @@ public final class HttpApi implements AutoCloseable {
         STATIC_FILES.put("/style.css", new StaticResource("web/style.css", "text/css; charset=utf-8"));
         STATIC_FILES.put("/app.js", new StaticResource("web/app.js", "text/javascript; charset=utf-8"));
         STATIC_FILES.put("/icon.svg", new StaticResource("web/icon.svg", "image/svg+xml"));
+        // 周任务独立页面：与提醒页共用 style.css，额外的布局在 tasks.css 里。
+        STATIC_FILES.put("/tasks", new StaticResource("web/tasks.html", "text/html; charset=utf-8"));
+        STATIC_FILES.put("/tasks.html", new StaticResource("web/tasks.html", "text/html; charset=utf-8"));
+        STATIC_FILES.put("/tasks.js", new StaticResource("web/tasks.js", "text/javascript; charset=utf-8"));
+        STATIC_FILES.put("/tasks.css", new StaticResource("web/tasks.css", "text/css; charset=utf-8"));
     }
 
     private final int port;
@@ -100,6 +105,14 @@ public final class HttpApi implements AutoCloseable {
             response.put("ok", Boolean.TRUE);
             response.put("webhook", Boolean.valueOf(config.webhookConfigured()));
             response.put("count", Long.valueOf(store.count()));
+            response.put("taskCount", Long.valueOf(store.taskCount()));
+            sendJson(exchange, 200, response);
+            return;
+        }
+
+        if ("/api/tasks".equals(path)) {
+            LinkedHashMap<String, Object> response = new LinkedHashMap<String, Object>();
+            response.put("tasks", store.tasks());
             sendJson(exchange, 200, response);
             return;
         }
@@ -113,6 +126,10 @@ public final class HttpApi implements AutoCloseable {
     }
 
     private void handlePost(HttpExchange exchange, String path) throws IOException {
+        if ("/api/tasks".equals(path)) {
+            handlePostTasks(exchange);
+            return;
+        }
         if (!"/api/sync".equals(path)) {
             sendJson(exchange, 404, errorBody("接口不存在"));
             return;
@@ -153,6 +170,57 @@ public final class HttpApi implements AutoCloseable {
         response.put("ok", Boolean.TRUE);
         response.put("count", Long.valueOf(incomingItems.size()));
         sendJson(exchange, 200, response);
+    }
+
+    /**
+     * 全量替换周任务：请求体必须是 {"tasks":[对象...]}。
+     * 缺 tasks 字段、元素不是对象、缺少 id 等结构问题都返回 400，避免坏数据写进 tasks.json。
+     */
+    private void handlePostTasks(HttpExchange exchange) throws IOException {
+        final List<Map<String, Object>> incomingTasks;
+        try {
+            byte[] requestBytes = Io.readAll(exchange.getRequestBody());
+            Object parsed = Json.parse(new String(requestBytes, StandardCharsets.UTF_8));
+            if (!(parsed instanceof Map<?, ?>)) {
+                throw new IllegalArgumentException("请求顶层必须是对象");
+            }
+            incomingTasks = readEntries(((Map<?, ?>) parsed).get("tasks"), "tasks");
+            for (Map<String, Object> task : incomingTasks) {
+                validateTask(task);
+            }
+        } catch (RuntimeException invalidRequest) {
+            sendJson(exchange, 400, errorBody("请求格式不对"));
+            return;
+        }
+
+        try {
+            store.replaceTasks(incomingTasks);
+        } catch (IOException saveError) {
+            log.error("任务数据保存失败", saveError);
+            sendJson(exchange, 500, errorBody("任务数据保存失败"));
+            return;
+        }
+
+        LinkedHashMap<String, Object> response = new LinkedHashMap<String, Object>();
+        response.put("ok", Boolean.TRUE);
+        response.put("taskCount", Long.valueOf(incomingTasks.size()));
+        sendJson(exchange, 200, response);
+    }
+
+    /** 任务最小结构校验：id 必须是非空字符串，status/testedAt 若存在则类型必须正确。 */
+    private static void validateTask(Map<String, Object> task) {
+        Object id = task.get("id");
+        if (!(id instanceof String) || ((String) id).trim().isEmpty()) {
+            throw new IllegalArgumentException("任务缺少 id");
+        }
+        Object status = task.get("status");
+        if (status != null && !(status instanceof String)) {
+            throw new IllegalArgumentException("status 必须是字符串");
+        }
+        Object testedAt = task.get("testedAt");
+        if (testedAt != null && !(testedAt instanceof Number)) {
+            throw new IllegalArgumentException("testedAt 必须是数字或 null");
+        }
     }
 
     /** 校验数组中的每个元素都是对象，防止非法数据在后台调度时才暴露。 */

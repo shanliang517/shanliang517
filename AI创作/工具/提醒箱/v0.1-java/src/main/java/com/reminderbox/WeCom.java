@@ -49,12 +49,9 @@ public final class WeCom {
             String content = "**⏰ 提醒**\n> " + text
                     + "\n> <font color=\"comment\">" + when + "</font>";
 
-            LinkedHashMap<String, Object> markdown = new LinkedHashMap<String, Object>();
-            markdown.put("content", content);
-            LinkedHashMap<String, Object> payload = new LinkedHashMap<String, Object>();
-            payload.put("msgtype", "markdown");
-            payload.put("markdown", markdown);
-            postJson(webhookUrl, payload);
+            if (!sendMarkdown(webhookUrl, content)) {
+                return false;
+            }
 
             int imageCount = 0;
             for (Object image : images(item)) {
@@ -72,58 +69,78 @@ public final class WeCom {
         }
     }
 
+    /** 发送一条 markdown 消息；任何网络或企微业务错误都返回 false，由调度器下一轮重试。 */
+    public boolean sendMarkdown(String webhookUrl, String content) {
+        if (webhookUrl == null || webhookUrl.trim().isEmpty()) {
+            return false;
+        }
+        try {
+            LinkedHashMap<String, Object> markdown = new LinkedHashMap<String, Object>();
+            markdown.put("content", content);
+            LinkedHashMap<String, Object> payload = new LinkedHashMap<String, Object>();
+            payload.put("msgtype", "markdown");
+            payload.put("markdown", markdown);
+            postJson(webhookUrl, payload);
+            return true;
+        } catch (Exception error) {
+            log.error("推送失败", error);
+            return false;
+        }
+    }
+
     /**
-     * 推送上周完成总结。每条记录取前三张图片，整周最多尝试九个图片位置，
-     * 无效或超过 2 MB 的图片只跳过当前图片，不影响 markdown 和其他记录。
+     * 推送上周周任务汇总。按 testedAt 列出内容、测试日期、当前状态、备注和反馈条数；
+     * 图片可选，任务与反馈里的图片合计最多推送九张，无效或超过 2 MB 的图片只跳过当前一张。
      */
-    public boolean sendWeeklySummary(String webhookUrl, List<Map<String, Object>> records,
+    public boolean sendTaskWeeklySummary(String webhookUrl, List<Map<String, Object>> tasks,
             LocalDate weekStart, LocalDate weekEnd) {
         if (webhookUrl == null || webhookUrl.trim().isEmpty()) {
             return false;
         }
         try {
             StringBuilder content = new StringBuilder();
-            content.append("**📋 上周完成总结**\n");
+            content.append("**📋 周任务**\n");
             content.append("> <font color=\"comment\">")
                     .append(MONTH_DAY.format(weekStart)).append(" 至 ")
-                    .append(MONTH_DAY.format(weekEnd)).append("</font>");
+                    .append(MONTH_DAY.format(weekEnd))
+                    .append(" · 共 ").append(tasks.size()).append(" 项</font>");
 
             ZoneId zone = ZoneId.systemDefault();
-            for (Map<String, Object> record : records) {
-                Long doneAtValue = Store.asLong(record.get("doneAt"));
-                if (doneAtValue == null) {
+            for (Map<String, Object> task : tasks) {
+                Long testedAtValue = Store.asLong(task.get("testedAt"));
+                if (testedAtValue == null) {
                     continue;
                 }
-                ZonedDateTime doneAt = Instant.ofEpochMilli(doneAtValue.longValue()).atZone(zone);
-                String text = trimmedText(record.get("text"), "图片记录");
-                String tested = Boolean.TRUE.equals(record.get("tested")) ? "【已提测】" : "";
-                content.append("\n> ").append(MONTH_DAY.format(doneAt))
-                        .append(" 周").append(WEEKDAYS[doneAt.getDayOfWeek().getValue() - 1])
-                        .append("：").append(text).append(tested);
+                ZonedDateTime testedAt = Instant.ofEpochMilli(testedAtValue.longValue()).atZone(zone);
+                String text = trimmedText(task.get("text"), "未命名任务");
+                content.append("\n> ").append(MONTH_DAY.format(testedAt))
+                        .append(" 周").append(WEEKDAYS[testedAt.getDayOfWeek().getValue() - 1])
+                        .append("：").append(text)
+                        .append(" 【").append(statusLabel(task.get("status"))).append("】");
 
-                String note = trimmedText(record.get("doneNote"), "");
+                String note = trimmedText(task.get("note"), "");
                 if (!note.isEmpty()) {
                     content.append("\n> <font color=\"comment\">备注：")
                             .append(note).append("</font>");
                 }
+                int feedbackCount = feedbacks(task).size();
+                if (feedbackCount > 0) {
+                    content.append("\n> <font color=\"comment\">反馈 ")
+                            .append(feedbackCount).append(" 条</font>");
+                }
             }
 
-            LinkedHashMap<String, Object> markdown = new LinkedHashMap<String, Object>();
-            markdown.put("content", content.toString());
-            LinkedHashMap<String, Object> payload = new LinkedHashMap<String, Object>();
-            payload.put("msgtype", "markdown");
-            payload.put("markdown", markdown);
-            postJson(webhookUrl, payload);
+            if (!sendMarkdown(webhookUrl, content.toString())) {
+                return false;
+            }
 
             int imageSlots = 0;
             int sentImages = 0;
-            for (Map<String, Object> record : records) {
-                int recordSlots = 0;
-                for (Object image : images(record)) {
-                    if (recordSlots >= 3 || imageSlots >= 9) {
+            for (Map<String, Object> task : tasks) {
+                for (Object image : images(task)) {
+                    if (imageSlots >= 9) {
                         break;
                     }
-                    recordSlots++;
                     imageSlots++;
                     if (sendImage(webhookUrl, image)) {
                         sentImages++;
@@ -132,13 +149,71 @@ public final class WeCom {
                 if (imageSlots >= 9) {
                     break;
                 }
+                for (Map<String, Object> feedback : feedbacks(task)) {
+                    for (Object image : images(feedback)) {
+                        if (imageSlots >= 9) {
+                            break;
+                        }
+                        imageSlots++;
+                        if (sendImage(webhookUrl, image)) {
+                            sentImages++;
+                        }
+                    }
+                    if (imageSlots >= 9) {
+                        break;
+                    }
+                }
+                if (imageSlots >= 9) {
+                    break;
+                }
             }
-            log.info("已推送周总结：" + records.size() + " 条工作记录，" + sentImages + " 张图片");
+            log.info("已推送周任务汇总：" + tasks.size() + " 项任务，" + sentImages + " 张图片");
             return true;
         } catch (Exception error) {
-            log.error("周总结推送失败", error);
+            log.error("周任务汇总推送失败", error);
             return false;
         }
+    }
+
+    /** 任务状态的中文名称，和前端保持一致。 */
+    private static String statusLabel(Object status) {
+        if ("todo".equals(status)) {
+            return "待完成";
+        }
+        if ("pending_test".equals(status)) {
+            return "待开发测试";
+        }
+        if ("tested".equals(status)) {
+            return "已提测";
+        }
+        if ("feedback".equals(status)) {
+            return "反馈解决中";
+        }
+        if ("archived".equals(status)) {
+            return "已归档";
+        }
+        return "未知状态";
+    }
+
+    /** 读取任务的反馈数组；字段缺失或类型不对时当作空数组。 */
+    private static List<Map<String, Object>> feedbacks(Map<String, Object> task) {
+        Object value = task.get("feedbacks");
+        if (!(value instanceof List<?>)) {
+            return Collections.emptyList();
+        }
+        List<Map<String, Object>> result = new ArrayList<Map<String, Object>>();
+        for (Object element : (List<?>) value) {
+            if (element instanceof Map<?, ?>) {
+                LinkedHashMap<String, Object> copy = new LinkedHashMap<String, Object>();
+                for (Map.Entry<?, ?> entry : ((Map<?, ?>) element).entrySet()) {
+                    if (entry.getKey() instanceof String) {
+                        copy.put((String) entry.getKey(), entry.getValue());
+                    }
+                }
+                result.add(copy);
+            }
+        }
+        return result;
     }
 
     /** 解码 dataURL，检查 2 MB 上限，再按企微要求发送原始字节的 base64 和 md5。 */

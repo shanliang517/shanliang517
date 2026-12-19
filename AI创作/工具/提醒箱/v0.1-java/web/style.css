@@ -130,7 +130,10 @@ h1 { font-size: 18px; margin: 0; letter-spacing: .3px; font-weight: 700; }
 .bell:hover { color: var(--ink); border-color: var(--line-strong); }
 .bell.on { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, var(--line)); }
 
-/* 右上角按钮组：完成记录 + 开启通知 */
+/* 「周任务」是链接式胶囊按钮，去掉默认下划线，保持和按钮一致的外观 */
+a.bell { text-decoration: none; display: inline-block; }
+
+/* 右上角按钮组：周任务 + 开启通知 */
 .top-actions { display: flex; gap: 8px; flex: none; }
 
 /* ---------- 4. 顶部输入区 ---------- */
