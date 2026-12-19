@@ -162,7 +162,10 @@
 ├── start.py                  # 启动入口：python start.py
 ├── README.md                 # 本文档
 ├── icon.ico                  # Windows exe 图标
-├── 打包exe.bat               # 一键打包 Windows exe
+├── 打包exe.bat               # 一键打包 Windows exe（转调 build_exe.bat）
+├── build_exe.bat             # 实际的 PyInstaller 打包脚本
+├── 打包安装包.bat            # 重新打包 exe 并调用 Inno Setup 生成安装包
+├── ReminderBox.iss           # Inno Setup 安装包脚本
 ├── 更新自启.bat              # 一键更新 Windows 自启任务
 ├── server/                   # 后端
 │   ├── __init__.py
@@ -250,6 +253,30 @@ http://127.0.0.1:8765
 
 > 打包需要 Python，但生成后的 exe 可以在没有 Python 的电脑上运行。
 > 不建议把 exe 放进 `C:\Program Files`，避免没有写配置文件的权限。
+
+### 7.3 生成 Windows 安装包
+
+先安装 [Inno Setup 6](https://jrsoftware.org/isdl.php)（保持默认安装路径），然后双击：
+
+```text
+打包安装包.bat
+```
+
+脚本会先用最新代码重新生成 `ReminderBox.exe`，再编译 `ReminderBox.iss`，输出：
+
+```text
+installer\ReminderBox-Setup.exe
+```
+
+安装包特性：
+
+- 默认安装到 `%LOCALAPPDATA%\Programs\ReminderBox`，不需要管理员权限；
+- 可选创建桌面快捷方式，并创建开始菜单入口；
+- 覆盖升级时保留用户自己的 `config.json` 和 `data/`；
+- 卸载时不会主动删除用户配置与运行数据；
+- 目标电脑不需要安装 Python。
+
+只重新打包 exe 时，仍可双击 `打包exe.bat`。
 
 ---
 
