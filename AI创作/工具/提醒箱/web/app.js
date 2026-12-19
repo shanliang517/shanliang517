@@ -10,10 +10,10 @@
  *   4. 时间格式化
  *   5. 渲染列表
  *   6. 输入区（文字、图片、快捷时间）
- *   7. 鼠标/键盘交互（完成、提测、删除、编辑、粘贴、拖拽）
+ *   7. 鼠标/键盘交互（完成、删除、编辑、粘贴、拖拽）
  *   8. 到点弹窗
  *   9. 编辑弹层 / 看大图
- *   9.5 完成备注 / 完成记录 / 周总结
+ *   9.5 工作记录 / 周总结（独立于提醒）
  *  10. 备份导入导出
  *  10. 启动
  *
@@ -57,9 +57,32 @@
      这样上层代码不用关心底层到底用的是哪一种存储。
      ============================================================ */
 
-  const LS_KEY = 'reminder-box:items'; // localStorage 里使用的键名
+  const LS_KEY = 'reminder-box:items';      // localStorage 里提醒的键名
+  const LOG_LS_KEY = 'reminder-box:worklogs'; // 工作记录（周总结）单独存放，和提醒彻底分开
   let backend = null;                  // 实际使用的存储对象（打开数据库后赋值）
   let items = [];                      // 内存中的全部提醒，页面显示都以它为准
+  let logs = [];                       // 工作记录：只用于周总结，不出现在提醒列表里
+
+  /**
+   * 工作记录只包含文字（内容/备注/完成时间/是否提测），体积很小，
+   * 所以固定用 localStorage 单独保存；提醒仍走 IndexedDB，互不影响。
+   */
+  function loadLogs() {
+    try {
+      logs = JSON.parse(localStorage.getItem(LOG_LS_KEY) || '[]');
+      if (!Array.isArray(logs)) logs = [];
+    } catch {
+      logs = [];
+    }
+  }
+
+  function saveLogs() {
+    try {
+      localStorage.setItem(LOG_LS_KEY, JSON.stringify(logs));
+    } catch {
+      toast('工作记录保存失败：本机存储空间不足');
+    }
+  }
 
   /**
    * 把回调风格的 IndexedDB 包装成 Promise，方便用 await 调用。
@@ -183,17 +206,15 @@
         images: i.images || []
       }));
 
-    // 完成记录也同步一份：服务端周二推送「上周完成总结」时要用。
-    // 只带文字字段、不带图片，避免请求体过大。
-    const records = items
-      .filter((i) => i.done && i.doneAt)
-      .map((i) => ({
-        id: i.id,
-        text: i.text,
-        doneAt: i.doneAt,
-        doneNote: i.doneNote || '',
-        tested: !!i.tested
-      }));
+    // 工作记录独立同步：服务端周二推送「上周完成总结」时要用。
+    // 它来自「完成记录」面板里手动记的内容，和上面的提醒列表没有关系。
+    const records = logs.map((i) => ({
+      id: i.id,
+      text: i.text,
+      doneAt: i.doneAt,
+      doneNote: i.doneNote || '',
+      tested: !!i.tested
+    }));
 
     fetch('/api/sync', {
       method: 'POST',
@@ -313,14 +334,9 @@
       ? `<span class="badge${late ? ' danger' : ''}">${relTime(it.dueAt)}</span><span>${absTime(it.dueAt)}</span>`
       : '<span>没有提醒时间</span>';
 
-    // 已完成条目额外显示：完成时间、「已提测」标记、完成时写下的备注。
-    // 这些信息同时会出现在「完成记录」和周总结里。
+    // 已完成条目只显示完成时间；周总结内容在独立的「完成记录」里维护
     const doneMeta = it.done && it.doneAt
       ? `<span>完成于 ${absTime(it.doneAt)}</span>`
-      : '';
-    const testedBadge = it.tested ? '<span class="badge ok">已提测</span>' : '';
-    const note = it.done && it.doneNote
-      ? `<p class="note">备注：${escapeHtml(it.doneNote)}</p>`
       : '';
 
     // 图片缩略图；data-i 记录是第几张，点击看大图时用
@@ -334,12 +350,10 @@
       <input class="cb" type="checkbox" data-act="toggle" ${it.done ? 'checked' : ''} aria-label="标记完成">
       <div class="main">
         <p class="text">${it.text ? escapeHtml(it.text) : '<span class="ph">图片提醒</span>'}</p>
-        <div class="meta">${meta}${doneMeta}${testedBadge}</div>
-        ${note}
+        <div class="meta">${meta}${doneMeta}</div>
         ${thumbs}
       </div>
       <div class="acts">
-        ${it.done ? '' : '<button class="ico" data-act="test" title="提测：记一笔，周二总结直接用">🚀</button>'}
         <button class="ico" data-act="edit" title="编辑">✎</button>
         <button class="ico del" data-act="del" title="删除">✕</button>
       </div>
@@ -562,19 +576,10 @@
      7. 交互：完成 / 删除 / 编辑 / 粘贴 / 拖拽
      ============================================================ */
 
-  /** 勾选或取消勾选「完成」。
-   *  勾选时不立刻置为完成，而是先弹备注框（可留空），
-   *  这样周二写周总结时有据可查；取消勾选则清掉完成信息。
-   */
+  /** 勾选或取消勾选「完成」。这里只改变提醒状态，不写周总结。 */
   function setDone(it, done) {
-    if (done) {
-      openNote(it, 'done');
-      return;
-    }
-    it.done = false;
-    it.doneAt = null;
-    it.doneNote = '';
-    it.tested = false;
+    it.done = done;
+    it.doneAt = done ? Date.now() : null;
     persist(it);
     commit();
   }
@@ -622,10 +627,6 @@
       return;
     }
     if (act === 'toggle') return; // 复选框交给下面的 change 事件处理
-    if (act === 'test') {
-      openNote(it, 'test'); // 🚀 提测：记录备注并标记完成
-      return;
-    }
     if (act === 'edit') {
       openEdit(it);
       return;
@@ -686,7 +687,7 @@
   // 粘贴截图（弹层打开时不接管，避免干扰弹层里的粘贴）
   document.addEventListener('paste', (e) => {
     if (!$('#alertOv').hidden || !$('#editOv').hidden || !$('#zoomOv').hidden
-        || !$('#noteOv').hidden || !$('#logOv').hidden) return;
+        || !$('#logOv').hidden) return;
     const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
     if (files.length) {
       e.preventDefault();
@@ -926,70 +927,61 @@
     if (e.key !== 'Escape') return;
     if (!$('#zoomOv').hidden) { $('#zoomOv').hidden = true; return; }
     if (!$('#logOv').hidden) { $('#logOv').hidden = true; return; }
-    if (!$('#noteOv').hidden) { closeNote(); return; }
     if (!$('#editOv').hidden) { $('#editCancel').click(); return; }
     if (!$('#alertOv').hidden) nextAlert();
   });
 
   /* ============================================================
-     9.5 完成备注 / 提测 / 完成记录 / 周总结
+     9.5 工作记录 / 周总结（和提醒完全分开）
      ------------------------------------------------------------
-     解决「做完就忘、周二写总结抓瞎」的问题：
-     - 勾选完成、或点 🚀 提测时，可顺手补一句备注（可留空）；
-     - 完成时间用条目上的 doneAt，备注存 doneNote，提测存 tested=true；
-     - 「完成记录」弹层按周查看，支持一键复制成周总结文本；
-     - 这些记录也会随 /api/sync 同步给本地服务，用于周二企微推送。
+     提醒 = 每天的工作杂事；工作记录 = 每周完成总结，两套数据互不混用。
+     - 点右上角「完成记录」→「记一笔」，手动记录完成的事项；
+     - 每条记录含内容、完成时间（默认现在，可改）、备注、是否提测；
+     - 按周查看，支持一键复制成周总结文本；
+     - 记录单独存 localStorage（reminder-box:worklogs），
+       并随 /api/sync 的 records 字段同步给本地服务，用于周二企微推送。
      ============================================================ */
 
-  let noteTarget = null;  // 正在写备注的条目
-  let noteMode = 'done';  // 'done' 普通完成；'test' 提测（会多一个「已提测」标记）
-
-  /** 打开备注弹层。备注可留空，直接点保存也算完成。 */
-  function openNote(it, mode) {
-    noteTarget = it;
-    noteMode = mode;
-    $('#noteTitle').textContent = mode === 'test' ? '🚀 提测记录' : '✅ 完成记录';
-    $('#noteText').textContent = it.text || '（图片提醒）';
-    $('#noteHint').textContent = mode === 'test'
-      ? '记一句提测内容，周二总结自动汇总（可留空）'
-      : '记一句完成了什么，周二总结自动汇总（可留空）';
-    $('#noteInput').value = '';
-    $('#noteOv').hidden = false;
-    $('#noteInput').focus();
-  }
-
-  /** 关闭备注弹层；render() 会把复选框恢复成条目的真实状态。 */
-  function closeNote() {
-    $('#noteOv').hidden = true;
-    noteTarget = null;
-    render();
-  }
-
-  /** 真正写入完成状态：完成时间 + 备注 + 是否提测。 */
-  function finishItem(it, tested, note) {
-    it.done = true;
-    it.doneAt = Date.now();
-    it.doneNote = note;
-    it.tested = tested;
-    persist(it);
-    commit();
-  }
-
-  $('#noteSave').addEventListener('click', () => {
-    if (!noteTarget) return;
-    finishItem(noteTarget, noteMode === 'test', $('#noteInput').value.trim());
-    $('#noteOv').hidden = true;
-    noteTarget = null;
-  });
-  $('#noteCancel').addEventListener('click', closeNote);
-
-  // 备注框里 Ctrl/Cmd + Enter 直接保存
-  $('#noteInput').addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-      e.preventDefault();
-      $('#noteSave').click();
+  /**
+   * 「记一笔」：添加一条独立的工作记录。
+   * 字段只有内容、完成时间、备注、是否提测；完成时间默认现在，
+   * 也可以手动改成前几天，方便补记。
+   */
+  function addLog() {
+    const text = $('#logText').value.trim();
+    if (!text) {
+      toast('先写一句完成了什么');
+      $('#logText').focus();
+      return;
     }
-  });
+
+    logs.push({
+      id: uid(),
+      text,
+      doneNote: $('#logNote').value.trim(),
+      doneAt: fromInputValue($('#logTime').value) || Date.now(),
+      tested: $('#logTested').checked
+    });
+    saveLogs();
+
+    // 清空表单，时间恢复成默认的「现在」
+    $('#logText').value = '';
+    $('#logNote').value = '';
+    $('#logTested').checked = false;
+    $('#logTime').value = toInputValue(Date.now());
+
+    renderLog();
+    syncUp(); // 同步给本地服务，周二企微推送才能拿到
+    toast('已记入周总结');
+  }
+
+  /** 删除一条工作记录（只删周总结里的记录，不影响提醒列表）。 */
+  function deleteLog(id) {
+    logs = logs.filter((log) => log.id !== id);
+    saveLogs();
+    renderLog();
+    syncUp();
+  }
 
   // ---------- 周范围计算：一周从周一开始，周日结束 ----------
 
@@ -1013,11 +1005,11 @@
     return [start.getTime(), end.getTime()];
   }
 
-  /** 本周/上周内完成的条目，按完成时间倒序。 */
+  /** 本周/上周内的工作记录，按完成时间倒序。 */
   function recordsOfWeek(offset) {
     const [start, end] = weekRange(offset);
-    return items
-      .filter((i) => i.done && i.doneAt >= start && i.doneAt < end)
+    return logs
+      .filter((i) => i.doneAt >= start && i.doneAt < end)
       .sort((a, b) => b.doneAt - a.doneAt);
   }
 
@@ -1055,7 +1047,7 @@
     });
 
     if (!list.length) {
-      $('#logBody').innerHTML = '<p class="hint">这一周还没有完成记录。完成或提测时会自动记在这里。</p>';
+      $('#logBody').innerHTML = '<p class="hint">这一周还没有工作记录。做完一件事，就在上面「记一笔」。</p>';
       return;
     }
 
@@ -1074,17 +1066,37 @@
     $('#logBody').innerHTML = days.map((day) => `<section class="log-day">
       <h4>${day.key}</h4>
       ${day.entries.map((it) => `<div class="log-entry">
-        <p class="log-text">${escapeHtml(it.text || '图片提醒')}${it.tested ? ' <span class="badge ok">已提测</span>' : ''}</p>
+        <p class="log-text">${escapeHtml(it.text || '未命名事项')}${it.tested ? ' <span class="badge ok">已提测</span>' : ''}</p>
         ${it.doneNote ? `<p class="note">备注：${escapeHtml(it.doneNote)}</p>` : ''}
+        <div class="log-entry-foot">
+          <span class="hint">${dayLabel(it.doneAt)} ${pad(new Date(it.doneAt).getHours())}:${pad(new Date(it.doneAt).getMinutes())}</span>
+          <button class="ico del" data-log-del="${it.id}" title="删除这条记录">✕</button>
+        </div>
       </div>`).join('')}
     </section>`).join('');
   }
 
   $('#logBtn').addEventListener('click', () => {
+    $('#logTime').value = toInputValue(Date.now()); // 默认完成时间=现在，可手动改
     renderLog();
     $('#logOv').hidden = false;
   });
   $('#logClose').addEventListener('click', () => { $('#logOv').hidden = true; });
+  $('#logAdd').addEventListener('click', addLog);
+
+  // 内容框里 Ctrl/Cmd + Enter 直接记一笔
+  $('#logText').addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      addLog();
+    }
+  });
+
+  // 删除单条工作记录（事件委托）
+  $('#logBody').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-log-del]');
+    if (btn) deleteLog(btn.dataset.logDel);
+  });
 
   // 「本周 / 上周」切换
   $('#logWeek').addEventListener('click', (e) => {
@@ -1117,7 +1129,7 @@
      ============================================================ */
 
   $('#exportBtn').addEventListener('click', () => {
-    const payload = { v: 1, exportedAt: Date.now(), items };
+    const payload = { v: 1, exportedAt: Date.now(), items, logs }; // logs 是独立的工作记录
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -1135,6 +1147,20 @@
 
     try {
       const data = JSON.parse(await file.text());
+
+      // 工作记录单独合并：按 id 去重，两边都有时保留完成时间较新的
+      if (Array.isArray(data.logs)) {
+        for (const raw of data.logs) {
+          if (!raw || !raw.id || !raw.doneAt) continue;
+          const existing = logs.find((x) => x.id === raw.id);
+          if (existing) {
+            if (raw.doneAt > existing.doneAt) Object.assign(existing, raw);
+          } else {
+            logs.push(raw);
+          }
+        }
+        saveLogs();
+      }
 
       // 兼容两种格式：直接是数组，或者 { items: [...] }
       const list = Array.isArray(data) ? data : data.items;
@@ -1216,6 +1242,7 @@
     }
 
     updateNotifyBtn();
+    loadLogs(); // 工作记录和提醒分开加载
     render();
     tick();
     syncUp();

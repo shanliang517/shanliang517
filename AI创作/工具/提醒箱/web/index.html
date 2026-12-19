@@ -104,27 +104,25 @@
   </div>
 </div>
 
-<!-- ========== 完成 / 提测备注弹层 ========== -->
-<div class="overlay" id="noteOv" hidden>
-  <div class="sheet" role="dialog">
-    <h3 id="noteTitle">✅ 完成记录</h3>
-    <p class="alert-time" id="noteText"></p>
-    <p class="hint" id="noteHint">记一句完成了什么，周二总结自动汇总（可留空）</p>
-    <textarea id="noteInput" placeholder="例如：修复订单页金额精度问题，已提测（可留空）"></textarea>
-    <div class="row-end">
-      <button class="btn" id="noteCancel">取消</button>
-      <button class="btn primary" id="noteSave">保存</button>
-    </div>
-  </div>
-</div>
-
-<!-- ========== 完成记录 / 周总结弹层 ========== -->
+<!-- ========== 工作记录 / 周总结弹层（和提醒列表完全独立） ========== -->
 <div class="overlay" id="logOv" hidden>
   <div class="sheet" role="dialog">
     <div class="log-head">
       <h3>📋 完成记录</h3>
       <button class="ico" id="logClose" title="关闭">✕</button>
     </div>
+
+    <!-- 记一笔：只写进周总结，不会变成提醒 -->
+    <div class="log-add">
+      <textarea id="logText" rows="2" placeholder="完成了什么？例如：修复订单页金额精度问题"></textarea>
+      <input id="logNote" type="text" placeholder="备注（可选）：补充用例、影响范围等">
+      <div class="crow">
+        <label class="hint log-tested"><input type="checkbox" id="logTested"> 已提测</label>
+        <input type="datetime-local" id="logTime" title="完成时间，默认现在，可改用于补记">
+        <button class="btn primary" id="logAdd">记一笔</button>
+      </div>
+    </div>
+
     <div class="crow">
       <div class="chips" id="logWeek">
         <button class="chip on" data-week="0">本周</button>
