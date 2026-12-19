@@ -19,8 +19,16 @@ mkdir build\classes
 if errorlevel 1 exit /b 1
 (for /r "src\main\java" %%F in (*.java) do @echo "%%F") > build\sources.txt
 
-rem -source/-target also works when the build machine itself runs JDK 8.
-javac -source 1.8 -target 1.8 -encoding UTF-8 -d build\classes @build\sources.txt
+rem JDK 9+ uses --release 8, which also validates Java 8 APIs.
+rem JDK 8 itself does not know --release, so use -source/-target there.
+set "JAVAC_VER="
+for /f "tokens=2" %%v in ('javac -version 2^>^&1') do set "JAVAC_VER=%%v"
+echo %JAVAC_VER% | findstr /b "1.8" >nul
+if errorlevel 1 (
+  javac --release 8 -Xlint:-options -encoding UTF-8 -d build\classes @build\sources.txt
+) else (
+  javac -source 1.8 -target 1.8 -Xlint:-options -encoding UTF-8 -d build\classes @build\sources.txt
+)
 if errorlevel 1 exit /b 1
 rem Java 8 jar uses the traditional cfe options, not --create/--main-class.
 jar cfe build\ReminderBox.jar com.reminderbox.Main -C build\classes . -C . web

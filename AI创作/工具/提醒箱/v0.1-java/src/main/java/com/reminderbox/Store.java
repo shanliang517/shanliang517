@@ -10,26 +10,29 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 服务端提醒影子副本、独立工作记录和已推送键的线程安全仓库。
+ * 服务端提醒影子副本、独立工作记录、周任务和已推送键的线程安全仓库。
  * HTTP 线程会整体替换列表，调度线程会读取列表并更新 sent.json，
  * 因此所有共享状态访问及对应落盘操作都放在 synchronized 临界区内。
  */
 public final class Store {
     private final Path storeFile;
     private final Path sentFile;
+    private final Path tasksFile;
     private final Log log;
 
     private List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
     private List<Map<String, Object>> records = new ArrayList<Map<String, Object>>();
+    private List<Map<String, Object>> tasks = new ArrayList<Map<String, Object>>();
     private LinkedHashMap<String, Object> sent = new LinkedHashMap<String, Object>();
 
-    public Store(Path storeFile, Path sentFile, Log log) {
+    public Store(Path storeFile, Path sentFile, Path tasksFile, Log log) {
         this.storeFile = storeFile;
         this.sentFile = sentFile;
+        this.tasksFile = tasksFile;
         this.log = log;
     }
 
-    /** 启动时恢复数据；单个文件损坏只清空对应数据，不影响另一个文件和服务启动。 */
+    /** 启动时恢复数据；单个文件损坏只清空对应数据，不影响其他文件和服务的启动。 */
     public synchronized void load() {
         try {
             Object stored = JsonFile.read(storeFile);
@@ -42,6 +45,19 @@ public final class Store {
             log.error("store.json 读取失败，使用空提醒与空工作记录", error);
             items = new ArrayList<Map<String, Object>>();
             records = new ArrayList<Map<String, Object>>();
+        }
+
+        try {
+            Object storedTasks = JsonFile.read(tasksFile);
+            if (storedTasks instanceof Map<?, ?>) {
+                tasks = readEntries(((Map<?, ?>) storedTasks).get("tasks"));
+            } else if (storedTasks instanceof List<?>) {
+                // 兼容直接写成数组的旧格式。
+                tasks = readEntries(storedTasks);
+            }
+        } catch (Exception error) {
+            log.error("tasks.json 读取失败，使用空任务列表", error);
+            tasks = new ArrayList<Map<String, Object>>();
         }
 
         try {
@@ -80,6 +96,61 @@ public final class Store {
 
     public synchronized int count() {
         return items.size();
+    }
+
+    /** 周任务以浏览器为准确本，整体替换后写入 data/tasks.json。 */
+    public synchronized void replaceTasks(List<Map<String, Object>> newTasks) throws IOException {
+        List<Map<String, Object>> copy = copyEntries(newTasks);
+        LinkedHashMap<String, Object> root = new LinkedHashMap<String, Object>();
+        root.put("tasks", copy);
+        root.put("updatedAt", Long.valueOf(System.currentTimeMillis() / 1000L));
+        // 先落盘成功再替换内存，避免磁盘写失败后内存与文件不一致。
+        JsonFile.write(tasksFile, root);
+        tasks = copy;
+    }
+
+    /** 返回全部任务的副本，供 HTTP GET 使用。 */
+    public synchronized List<Map<String, Object>> tasks() {
+        return copyEntries(tasks);
+    }
+
+    public synchronized int taskCount() {
+        return tasks.size();
+    }
+
+    /** 未归档任务数，用于每日提醒里提示还有多少任务没处理完。 */
+    public synchronized int unarchivedTaskCount() {
+        int count = 0;
+        for (Map<String, Object> task : tasks) {
+            if (!"archived".equals(task.get("status"))) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * 查询 testedAt 位于 [startInclusive, endExclusive) 的任务，按提测时间正序排列。
+     * 周归属只看最后一次进入「已提测」的时间，feedback 不改变该时间。
+     */
+    public synchronized List<Map<String, Object>> tasksBetween(long startInclusive, long endExclusive) {
+        List<Map<String, Object>> result = new ArrayList<Map<String, Object>>();
+        for (Map<String, Object> task : tasks) {
+            Long testedAt = asLong(task.get("testedAt"));
+            if (testedAt != null && testedAt.longValue() >= startInclusive
+                    && testedAt.longValue() < endExclusive) {
+                result.add(copyMap(task));
+            }
+        }
+        Collections.sort(result, new Comparator<Map<String, Object>>() {
+            @Override
+            public int compare(Map<String, Object> left, Map<String, Object> right) {
+                Long leftTime = asLong(left.get("testedAt"));
+                Long rightTime = asLong(right.get("testedAt"));
+                return Long.compare(leftTime.longValue(), rightTime.longValue());
+            }
+        });
+        return result;
     }
 
     /** 返回未完成且 dueAt 已到期的条目副本，避免推送期间被 HTTP 替换操作影响。 */

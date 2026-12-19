@@ -1,0 +1,277 @@
+/* ============================================================
+   周任务页面布局
+   ------------------------------------------------------------
+   颜色变量、按钮、输入区等基础样式来自 style.css，
+   这里只补充周任务页独有的布局：统计条、任务卡片、反馈列表。
+   ============================================================ */
+
+/* ---------- 1. 状态配色 ---------- */
+
+:root {
+  --st-todo: #8b6f2a;          /* 待完成 */
+  --st-todo-soft: #fbf3de;
+  --st-pending: #4d6ea8;       /* 待开发测试 */
+  --st-pending-soft: #eaf0fb;
+  --st-tested: #1a9c68;        /* 已提测 */
+  --st-tested-soft: #e5f6ee;
+  --st-feedback: #b0661f;      /* 反馈解决中 */
+  --st-feedback-soft: #fdf0e2;
+  --st-archived: #7d7972;      /* 已归档 */
+  --st-archived-soft: #f0eeea;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --st-todo: #e0bb64;
+    --st-todo-soft: #2e2818;
+    --st-pending: #92b4ea;
+    --st-pending-soft: #1d2635;
+    --st-tested: #48c78e;
+    --st-tested-soft: #172b23;
+    --st-feedback: #e3a25e;
+    --st-feedback-soft: #2f2418;
+    --st-archived: #a09a91;
+    --st-archived-soft: #262522;
+  }
+}
+
+/* ---------- 2. 顶部与新增表单 ---------- */
+
+/* 「返回提醒」是链接，去掉默认下划线，视觉上和胶囊按钮一致 */
+a.bell.back {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#note {
+  width: 100%;
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+  padding: 8px 10px;
+  outline: none;
+  font-size: 13.5px;
+}
+#note:focus { border-color: var(--accent); }
+
+/* 任务日期输入框 */
+#taskTime {
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  border-radius: 9px;
+  padding: 5px 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+#taskTime:focus { outline: none; border-color: var(--accent); color: var(--ink); }
+
+.tested { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; }
+.tested input { accent-color: var(--accent); }
+
+.crow.align-top { align-items: flex-start; }
+.crow.align-top .lbl { padding-top: 6px; }
+
+/* 关联旧任务：原生多选框，列出已有任务标题 */
+#linkSel {
+  flex: 1 1 240px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+  color: var(--ink);
+  font-size: 13px;
+  padding: 6px;
+  outline: none;
+}
+#linkSel:focus { border-color: var(--accent); }
+#linkSel option { padding: 2px 4px; }
+
+/* ---------- 3. 周切换与统计 ---------- */
+
+.weekbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.stat {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 9px 12px;
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.stat b {
+  display: block;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.stat span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 4. 任务卡片 ---------- */
+
+.group + .group { margin-top: 16px; }
+.group-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 7px;
+  padding-left: 2px;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: .06em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.group-title .count {
+  font-size: 11px;
+  letter-spacing: 0;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--line);
+  color: var(--muted);
+}
+
+.task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line-strong);
+  border-radius: 14px;
+  padding: 11px 12px;
+  box-shadow: var(--shadow-sm);
+  align-items: start;
+}
+.task + .task { margin-top: 8px; }
+
+/* 左侧色条按状态区分，扫一眼就能看清进度 */
+.task.st-todo { border-left-color: var(--st-todo); }
+.task.st-pending_test { border-left-color: var(--st-pending); }
+.task.st-tested { border-left-color: var(--st-tested); }
+.task.st-feedback { border-left-color: var(--st-feedback); }
+.task.st-archived { border-left-color: var(--st-archived); opacity: .78; }
+
+.task-main { min-width: 0; }
+
+.task-head { display: flex; align-items: flex-start; gap: 7px; flex-wrap: wrap; }
+
+.task-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  flex: 1 1 200px;
+}
+.task-text .ph { color: var(--muted); font-style: italic; }
+
+/* 状态标签：颜色和左侧色条保持一致 */
+.st-badge {
+  flex: none;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11.5px;
+  font-weight: 650;
+  background: var(--st-archived-soft);
+  color: var(--st-archived);
+  white-space: nowrap;
+}
+.st-badge.st-todo { background: var(--st-todo-soft); color: var(--st-todo); }
+.st-badge.st-pending_test { background: var(--st-pending-soft); color: var(--st-pending); }
+.st-badge.st-tested { background: var(--st-tested-soft); color: var(--st-tested); }
+.st-badge.st-feedback { background: var(--st-feedback-soft); color: var(--st-feedback); }
+
+.task-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.links {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  word-break: break-word;
+}
+
+/* 反馈列表 */
+.feedbacks { margin-top: 9px; display: flex; flex-direction: column; gap: 6px; }
+.fb {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 7px 10px;
+}
+.fb p {
+  margin: 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.fb .fb-time { display: block; margin-top: 3px; font-size: 11.5px; color: var(--muted); }
+
+/* 右侧操作按钮，窄屏时自动换到下一行 */
+.task-acts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex: none;
+}
+.btn.mini { padding: 5px 10px; font-size: 12.5px; border-radius: 9px; }
+.btn.mini.primary { padding: 6px 12px; }
+.btn.mini.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 30%, var(--line)); }
+.btn.mini.danger:hover { background: var(--danger-soft); }
+.task-acts .archived-hint { font-size: 11.5px; color: var(--muted); }
+
+/* ---------- 5. 反馈弹层 ---------- */
+
+#fbTaskText { margin: 0 0 8px; word-break: break-word; }
+
+#fbText {
+  width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 10px 12px;
+  background: var(--panel-2);
+  outline: none;
+}
+#fbText:focus { border-color: var(--accent); }
+
+/* ---------- 6. 窄屏适配 ---------- */
+
+@media (max-width: 560px) {
+  .task { grid-template-columns: minmax(0, 1fr); }
+  .task-acts { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
+  .tested { margin-left: 0; }
+  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

@@ -13,9 +13,9 @@
  *   7. 鼠标/键盘交互（完成、删除、编辑、粘贴、拖拽）
  *   8. 到点弹窗
  *   9. 编辑弹层 / 看大图
- *   9.5 工作记录 / 周总结（独立于提醒）
  *  10. 备份导入导出
- *  10. 启动
+ *  11. 底部提示条
+ *  12. 启动
  *
  * 数据流：用户操作 → 修改 items 数组 → persist() 存本机 → commit() 重绘并同步给本地服务
  */
@@ -58,13 +58,8 @@
      ============================================================ */
 
   const LS_KEY = 'reminder-box:items';      // localStorage 里提醒的键名
-  const LOG_LS_KEY = 'reminder-box:worklogs'; // 旧版工作记录的键名（现在只用于迁移）
   let backend = null;                  // 实际使用的存储对象（打开数据库后赋值）
   let items = [];                      // 内存中的全部提醒，页面显示都以它为准
-  let logs = [];                       // 工作记录：只用于周总结，不出现在提醒列表里
-
-  /** 保存一条工作记录；图片也随记录进入 IndexedDB，不占 localStorage 配额。 */
-  const persistLog = (log) => Promise.resolve(backend.putLog(log)).catch(() => toast('工作记录保存失败'));
 
   /**
    * 把回调风格的 IndexedDB 包装成 Promise，方便用 await 调用。
@@ -82,19 +77,17 @@
 
       let req;
       try {
-        req = indexedDB.open('reminder-box', 2); // 数据库名、版本号；v2 新增 logs 表
+        req = indexedDB.open('reminder-box', 2); // 数据库名、版本号；v2 曾新增 logs 表
       } catch (e) {
         return fail(e);
       }
 
-      // 第一次打开（或版本升级）时建表：items 存提醒，logs 存独立工作记录
+      // 只维护 items 表；历史 logs 表由周任务页在迁移时读取，这里不再创建。
+      // 版本号保持 2，避免升级导致旧数据库中的 logs 表被忽略。
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains('items')) {
           db.createObjectStore('items', { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains('logs')) {
-          db.createObjectStore('logs', { keyPath: 'id' });
         }
       };
 
@@ -106,10 +99,7 @@
           kind: 'idb',
           all: () => tx(db, 'readonly', (store) => store.getAll()),
           put: (it) => tx(db, 'readwrite', (store) => store.put(it)),
-          del: (id) => tx(db, 'readwrite', (store) => store.delete(id)),
-          allLogs: () => tx(db, 'readonly', (store) => store.getAll(), 'logs'),
-          putLog: (log) => tx(db, 'readwrite', (store) => store.put(log), 'logs'),
-          delLog: (id) => tx(db, 'readwrite', (store) => store.delete(id), 'logs')
+          del: (id) => tx(db, 'readwrite', (store) => store.delete(id))
         });
       };
 
@@ -151,24 +141,6 @@
       }
     };
 
-    // localStorage 兜底时，工作记录用另一个键，仍然和提醒隔离。
-    // 注意：这种兜底模式容量较小，图片过多时 writeLogs 会提示保存失败。
-    const readLogs = () => {
-      try {
-        const arr = JSON.parse(localStorage.getItem(LOG_LS_KEY) || '[]');
-        return Array.isArray(arr) ? arr : [];
-      } catch {
-        return [];
-      }
-    };
-    const writeLogs = (arr) => {
-      try {
-        localStorage.setItem(LOG_LS_KEY, JSON.stringify(arr));
-      } catch {
-        toast('工作记录保存失败：图片太多，先删掉一些旧记录');
-      }
-    };
-
     return {
       kind: 'local',
       all: async () => read(),
@@ -179,16 +151,7 @@
         else arr.push(it);       // 不存在就追加
         write(arr);
       },
-      del: async (id) => write(read().filter((x) => x.id !== id)),
-      allLogs: async () => readLogs(),
-      putLog: async (log) => {
-        const arr = readLogs();
-        const i = arr.findIndex((x) => x.id === log.id);
-        if (i >= 0) arr[i] = log;
-        else arr.push(log);
-        writeLogs(arr);
-      },
-      delLog: async (id) => writeLogs(readLogs().filter((x) => x.id !== id))
+      del: async (id) => write(read().filter((x) => x.id !== id))
     };
   }
 
@@ -223,21 +186,10 @@
         images: i.images || []
       }));
 
-    // 工作记录独立同步：服务端周二推送「上周完成总结」时要用。
-    // 它来自「完成记录」面板里手动记的内容，和上面的提醒列表没有关系。
-    const records = logs.map((i) => ({
-      id: i.id,
-      text: i.text,
-      doneAt: i.doneAt,
-      doneNote: i.doneNote || '',
-      tested: !!i.tested,
-      images: i.images || [] // 工作记录也可以带截图
-    }));
-
     fetch('/api/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: payload, records })
+      body: JSON.stringify({ items: payload })
     }).catch(() => {}); // 服务没开时静默失败，不影响页面本身
   }
 
@@ -702,16 +654,11 @@
     e.target.value = ''; // 清空，方便再次选择同一个文件
   });
 
-  // 粘贴截图：完成记录打开时贴给「记一笔」，否则贴给新建提醒
+  // 粘贴截图：有弹层打开时忽略，否则贴给新建提醒
   document.addEventListener('paste', (e) => {
     const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
     if (!files.length) return;
 
-    if (!$('#logOv').hidden) {
-      e.preventDefault();
-      addLogFiles(files);
-      return;
-    }
     if (!$('#alertOv').hidden || !$('#editOv').hidden || !$('#zoomOv').hidden) return;
 
     e.preventDefault();
@@ -949,258 +896,16 @@
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (!$('#zoomOv').hidden) { $('#zoomOv').hidden = true; return; }
-    if (!$('#logOv').hidden) { $('#logOv').hidden = true; return; }
     if (!$('#editOv').hidden) { $('#editCancel').click(); return; }
     if (!$('#alertOv').hidden) nextAlert();
   });
-
-  /* ============================================================
-     9.5 工作记录 / 周总结（和提醒完全分开）
-     ------------------------------------------------------------
-     提醒 = 每天的工作杂事；工作记录 = 每周完成总结，两套数据互不混用。
-     - 点右上角「完成记录」→「记一笔」，手动记录完成的事项；
-     - 每条记录含内容、完成时间（默认现在，可改）、备注、是否提测、截图；
-     - 按周查看，支持一键复制成周总结文本；
-     - 记录存 IndexedDB 的 logs 表（localStorage 兜底），与提醒分表保存，
-       并随 /api/sync 的 records 字段同步给本地服务，用于周二企微推送。
-     ============================================================ */
-
-  let logPending = []; // 记一笔时还没保存的截图（dataURL 数组）
-
-  function renderLogPending() {
-    const box = $('#logPending');
-    box.hidden = !logPending.length;
-    box.innerHTML = logPending
-      .map((src, i) => `<div class="p-img"><img src="${src}" alt=""><button data-log-rm="${i}" title="移除">✕</button></div>`)
-      .join('');
-  }
-
-  /** 复用提醒的图片压缩逻辑，把选择/粘贴的截图放进「记一笔」表单。 */
-  async function addLogFiles(files) {
-    const images = [...files].filter((f) => f.type && f.type.startsWith('image/'));
-    for (const file of images) {
-      try {
-        logPending.push(await shrinkImage(file));
-      } catch {
-        toast('这张图片读不出来');
-      }
-    }
-    renderLogPending();
-  }
-
-  /**
-   * 「记一笔」：添加一条独立的工作记录。
-   * 字段：内容、完成时间、备注、是否提测、截图；完成时间默认现在，
-   * 也可以手动改成前几天，方便补记。
-   */
-  async function addLog() {
-    const text = $('#logText').value.trim();
-    if (!text && !logPending.length) {
-      toast('写一句完成了什么，或者贴一张图');
-      $('#logText').focus();
-      return;
-    }
-
-    const log = {
-      id: uid(),
-      text,
-      doneNote: $('#logNote').value.trim(),
-      doneAt: fromInputValue($('#logTime').value) || Date.now(),
-      tested: $('#logTested').checked,
-      images: logPending.slice()
-    };
-    logs.push(log);
-    await persistLog(log);
-
-    // 清空表单，时间恢复成默认的「现在」
-    $('#logText').value = '';
-    $('#logNote').value = '';
-    $('#logTested').checked = false;
-    $('#logTime').value = toInputValue(Date.now());
-    logPending = [];
-    renderLogPending();
-
-    renderLog();
-    syncUp(); // 同步给本地服务，周二企微推送才能拿到
-    toast('已记入周总结');
-  }
-
-  /** 删除一条工作记录（只删周总结里的记录，不影响提醒列表）。 */
-  function deleteLog(id) {
-    logs = logs.filter((log) => log.id !== id);
-    Promise.resolve(backend.delLog(id)).catch(() => toast('删除工作记录失败'));
-    renderLog();
-    syncUp();
-  }
-
-  // ---------- 周范围计算：一周从周一开始，周日结束 ----------
-
-  /** 取出 date 所在周的周一 00:00。 */
-  function mondayOf(date) {
-    const d = new Date(date);
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() - (d.getDay() + 6) % 7); // getDay() 周日是 0，换算成「周一为一周开头」
-    return d;
-  }
-
-  /**
-   * 返回某一周的时间范围 [开始, 结束)。
-   * offset = 0 表示本周，-1 表示上周（周二总结默认看上周）。
-   */
-  function weekRange(offset) {
-    const start = mondayOf(new Date());
-    start.setDate(start.getDate() + offset * 7);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 7);
-    return [start.getTime(), end.getTime()];
-  }
-
-  /** 本周/上周内的工作记录，按完成时间倒序。 */
-  function recordsOfWeek(offset) {
-    const [start, end] = weekRange(offset);
-    return logs
-      .filter((i) => i.doneAt >= start && i.doneAt < end)
-      .sort((a, b) => b.doneAt - a.doneAt);
-  }
-
-  const dayLabel = (ms) => {
-    const d = new Date(ms);
-    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} 周${'日一二三四五六'[d.getDay()]}`;
-  };
-
-  /** 生成可直接粘贴进周报的纯文本总结（按完成时间正序）。 */
-  function summaryText(offset) {
-    const list = recordsOfWeek(offset).slice().reverse();
-    const title = offset === 0 ? '本周完成：' : '上周完成：';
-    if (!list.length) return title + '\n（暂无记录）';
-
-    const lines = [title];
-    list.forEach((it) => {
-      lines.push(`- ${dayLabel(it.doneAt)}：${it.text || '图片记录'}${it.tested ? '【已提测】' : ''}${it.images && it.images.length ? `（含 ${it.images.length} 张图）` : ''}`);
-      if (it.doneNote) lines.push(`  备注：${it.doneNote}`);
-    });
-    return lines.join('\n');
-  }
-
-  // ---------- 完成记录弹层 ----------
-
-  let logWeekOffset = 0; // 0 本周，-1 上周
-
-  function renderLog() {
-    const list = recordsOfWeek(logWeekOffset);
-    const [start, end] = weekRange(logWeekOffset);
-    $('#logRange').textContent = `${dayLabel(start).slice(0, 5)} ~ ${dayLabel(end - 86400000).slice(0, 5)}`;
-
-    // 切换「本周 / 上周」按钮的高亮
-    $('#logWeek').querySelectorAll('.chip').forEach((chip) => {
-      chip.classList.toggle('on', Number(chip.dataset.week) === logWeekOffset);
-    });
-
-    if (!list.length) {
-      $('#logBody').innerHTML = '<p class="hint">这一周还没有工作记录。做完一件事，就在上面「记一笔」。</p>';
-      return;
-    }
-
-    // 按天分组：同一天的多条记录放在一个小节里
-    const days = [];
-    list.forEach((it) => {
-      const key = dayLabel(it.doneAt);
-      let day = days.find((d) => d.key === key);
-      if (!day) {
-        day = { key, entries: [] };
-        days.push(day);
-      }
-      day.entries.push(it);
-    });
-
-    $('#logBody').innerHTML = days.map((day) => `<section class="log-day">
-      <h4>${day.key}</h4>
-      ${day.entries.map((it) => `<div class="log-entry">
-        <p class="log-text">${escapeHtml(it.text || '图片记录')}${it.tested ? ' <span class="badge ok">已提测</span>' : ''}</p>
-        ${it.doneNote ? `<p class="note">备注：${escapeHtml(it.doneNote)}</p>` : ''}
-        ${it.images && it.images.length ? `<div class="thumbs">${it.images.map((src, i) => `<img class="thumb" data-log-img="${it.id}" data-i="${i}" src="${src}" alt="工作记录截图">`).join('')}</div>` : ''}
-        <div class="log-entry-foot">
-          <span class="hint">${dayLabel(it.doneAt)} ${pad(new Date(it.doneAt).getHours())}:${pad(new Date(it.doneAt).getMinutes())}</span>
-          <button class="ico del" data-log-del="${it.id}" title="删除这条记录">✕</button>
-        </div>
-      </div>`).join('')}
-    </section>`).join('');
-  }
-
-  $('#logBtn').addEventListener('click', () => {
-    $('#logTime').value = toInputValue(Date.now()); // 默认完成时间=现在，可手动改
-    renderLog();
-    $('#logOv').hidden = false;
-  });
-  $('#logClose').addEventListener('click', () => { $('#logOv').hidden = true; });
-  $('#logAdd').addEventListener('click', addLog);
-
-  // 内容框里 Ctrl/Cmd + Enter 直接记一笔
-  $('#logText').addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-      e.preventDefault();
-      addLog();
-    }
-  });
-
-  // 删除单条工作记录 / 查看记录里的截图（事件委托）
-  $('#logBody').addEventListener('click', (e) => {
-    const delBtn = e.target.closest('[data-log-del]');
-    if (delBtn) {
-      deleteLog(delBtn.dataset.logDel);
-      return;
-    }
-    const img = e.target.closest('[data-log-img]');
-    if (img) {
-      const log = logs.find((x) => x.id === img.dataset.logImg);
-      if (log) openZoom((log.images || [])[Number(img.dataset.i)]);
-    }
-  });
-
-  // 记一笔：选择图片、移除待保存图片
-  $('#logFile').addEventListener('change', (e) => {
-    addLogFiles(e.target.files);
-    e.target.value = '';
-  });
-  $('#logPending').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-log-rm]');
-    if (!btn) return;
-    logPending.splice(Number(btn.dataset.logRm), 1);
-    renderLogPending();
-  });
-
-  // 「本周 / 上周」切换
-  $('#logWeek').addEventListener('click', (e) => {
-    const chip = e.target.closest('[data-week]');
-    if (!chip) return;
-    logWeekOffset = Number(chip.dataset.week);
-    renderLog();
-  });
-
-  /** 复制周总结到剪贴板；权限被拒时退回 execCommand 方案。 */
-  async function copySummary() {
-    const text = summaryText(logWeekOffset);
-    try {
-      await navigator.clipboard.writeText(text);
-      toast('周总结已复制，直接粘贴到周报里');
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy'); // 老浏览器兜底
-      ta.remove();
-      toast(ok ? '周总结已复制' : '复制失败，请手动选择文本复制');
-    }
-  }
-  $('#logCopy').addEventListener('click', copySummary);
 
   /* ============================================================
      10. 备份：导出 / 导入
      ============================================================ */
 
   $('#exportBtn').addEventListener('click', () => {
-    const payload = { v: 1, exportedAt: Date.now(), items, logs }; // logs 是独立的工作记录
+    const payload = { v: 1, exportedAt: Date.now(), items };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -1218,20 +923,6 @@
 
     try {
       const data = JSON.parse(await file.text());
-
-      // 工作记录单独合并：按 id 去重，两边都有时保留完成时间较新的
-      if (Array.isArray(data.logs)) {
-        for (const raw of data.logs) {
-          if (!raw || !raw.id || !raw.doneAt) continue;
-          const existing = logs.find((x) => x.id === raw.id);
-          if (existing) {
-            if (raw.doneAt > existing.doneAt) Object.assign(existing, raw);
-          } else {
-            logs.push(raw);
-          }
-          await persistLog(logs.find((x) => x.id === raw.id));
-        }
-      }
 
       // 兼容两种格式：直接是数组，或者 { items: [...] }
       const list = Array.isArray(data) ? data : data.items;
@@ -1310,33 +1001,6 @@
       items = (await backend.all()) || [];
     } catch {
       items = [];
-    }
-
-    // 工作记录和提醒分开加载；带图片的记录也放在 IndexedDB 的 logs 表里
-    try {
-      logs = (await backend.allLogs()) || [];
-    } catch {
-      logs = [];
-    }
-
-    // 兼容旧版本：纯文字工作记录最早存在 localStorage，首次打开时迁移到 IndexedDB。
-    // localStorage 兜底模式下本来就用这个键，不能再迁移/清空。
-    if (backend.kind === 'idb') {
-      try {
-        const legacy = JSON.parse(localStorage.getItem(LOG_LS_KEY) || '[]');
-        if (Array.isArray(legacy) && legacy.length) {
-          const known = new Set(logs.map((log) => log.id));
-          for (const log of legacy) {
-            if (log && log.id && !known.has(log.id)) {
-              logs.push(log);
-              await persistLog(log);
-            }
-          }
-          localStorage.removeItem(LOG_LS_KEY);
-        }
-      } catch {
-        // 旧数据格式异常时不影响页面启动
-      }
     }
 
     updateNotifyBtn();

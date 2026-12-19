@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>周任务 · 提醒箱</title>
+<!-- 网站图标与提醒页保持一致 -->
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<!-- 共用提醒页的颜色变量与按钮样式，再叠加 tasks.css 的布局 -->
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tasks.css">
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ========== 顶部：返回提醒 + 标题 + 复制周总结 ========== -->
+  <header class="top">
+    <div class="brand">
+      <a class="bell back" href="/" title="回到提醒箱">← 返回提醒</a>
+      <div>
+        <h1>周任务</h1>
+        <p class="sub" id="statLine">按最后一次提测时间归周，记录测试与反馈。</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="bell" id="copyBtn" title="把当前周的任务复制成纯文本">📋 复制周总结</button>
+    </div>
+  </header>
+
+  <!-- ========== 新增任务：内容、备注、图片、日期、已提测、关联旧任务 ========== -->
+  <section class="composer" id="composer">
+    <textarea id="text" rows="2" placeholder="要做什么？例如：修复订单页金额精度问题"></textarea>
+    <input id="note" type="text" placeholder="备注（可选）：补充用例、影响范围等">
+
+    <!-- 待保存图片的缩略图，由 tasks.js 填充 -->
+    <div class="pending" id="pending" hidden></div>
+
+    <div class="crow">
+      <label class="btn ghost" for="file">＋ 图片</label>
+      <input id="file" type="file" accept="image/*" multiple hidden>
+      <span class="hint">也可以直接粘贴截图 / 拖进来</span>
+    </div>
+
+    <div class="crow">
+      <span class="lbl">任务日期</span>
+      <input type="datetime-local" id="taskTime" title="默认现在；勾选已提测时同时作为提测时间">
+      <label class="hint tested"><input type="checkbox" id="tested"> 已提测</label>
+    </div>
+
+    <div class="crow align-top">
+      <span class="lbl">关联旧任务</span>
+      <select id="linkSel" multiple size="3" aria-label="关联旧任务"></select>
+      <span class="hint">按住 Ctrl / Cmd 可多选</span>
+    </div>
+
+    <div class="crow end">
+      <button class="btn primary" id="save">添加任务</button>
+    </div>
+  </section>
+
+  <!-- ========== 周切换 + 统计 ========== -->
+  <div class="weekbar">
+    <div class="chips" id="weekChips">
+      <button class="chip on" data-week="0">本周</button>
+      <button class="chip" data-week="-1">上周</button>
+    </div>
+    <span class="hint" id="weekRange"></span>
+  </div>
+  <div class="stats" id="stats"></div>
+
+  <main>
+    <!-- 进行中：所有未归档且不属于所选周的任务，跨周也不会消失 -->
+    <section class="sec">
+      <h2>进行中 · 待跟进<span class="count" id="activeCount">0</span></h2>
+      <div class="cards" id="activeList"></div>
+    </section>
+
+    <!-- 当前选择周的已提测任务，按状态分组 -->
+    <section class="sec">
+      <h2><span id="weekTitle">本周任务</span><span class="count" id="weekCount">0</span></h2>
+      <div id="weekList"></div>
+    </section>
+  </main>
+</div>
+
+<!-- ========== 填写反馈弹层 ========== -->
+<div class="overlay" id="fbOv" hidden>
+  <div class="sheet" role="dialog">
+    <div class="log-head">
+      <h3>填写反馈</h3>
+      <button class="ico" id="fbClose" title="关闭">✕</button>
+    </div>
+    <p class="hint" id="fbTaskText"></p>
+    <textarea id="fbText" rows="4" placeholder="测试发现了什么？处理结果如何？"></textarea>
+    <div class="crow">
+      <label class="btn ghost" for="fbFile">＋ 反馈图片</label>
+      <input id="fbFile" type="file" accept="image/*" multiple hidden>
+      <span class="hint">也可以直接粘贴截图</span>
+    </div>
+    <div class="pending" id="fbPending" hidden></div>
+    <div class="row-end">
+      <button class="btn" id="fbCancel">取消</button>
+      <button class="btn primary" id="fbSubmit">保存反馈</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 看大图 ========== -->
+<div class="overlay" id="zoomOv" hidden><img id="zoomImg" alt=""></div>
+
+<!-- ========== 底部提示条 ========== -->
+<div class="toast" id="toast" hidden></div>
+
+<script src="tasks.js"></script>
+</body>
+</html>
