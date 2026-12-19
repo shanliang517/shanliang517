@@ -121,7 +121,7 @@ public final class HttpApi implements AutoCloseable {
         final List<Map<String, Object>> incomingItems;
         final List<Map<String, Object>> incomingRecords;
         try {
-            byte[] requestBytes = exchange.getRequestBody().readAllBytes();
+            byte[] requestBytes = Io.readAll(exchange.getRequestBody());
             String requestText = new String(requestBytes, StandardCharsets.UTF_8);
             Object parsed = Json.parse(requestText);
             if (!(parsed instanceof Map<?, ?>)) {
@@ -183,7 +183,7 @@ public final class HttpApi implements AutoCloseable {
             if (input == null) {
                 throw new FileNotFoundException("classpath 中缺少 " + resource.classpathPath);
             }
-            byte[] body = input.readAllBytes();
+            byte[] body = Io.readAll(input);
             exchange.getResponseHeaders().set("Content-Type", resource.contentType);
             exchange.sendResponseHeaders(200, body.length);
             try (OutputStream output = exchange.getResponseBody()) {

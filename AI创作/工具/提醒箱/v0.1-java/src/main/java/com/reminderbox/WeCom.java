@@ -220,7 +220,7 @@ public final class WeCom {
 
     private static String readUtf8(InputStream stream) throws IOException {
         try (InputStream input = stream) {
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            return new String(Io.readAll(input), StandardCharsets.UTF_8);
         }
     }
 

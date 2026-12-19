@@ -6,11 +6,11 @@
 
 ## 1. 环境要求
 
-- JDK 11 或更新版本，需同时提供 `java`、`javac`、`jar` 命令；
+- JDK 8 或更新版本，需同时提供 `java`、`javac`、`jar` 命令；
 - Chrome、Edge、Firefox 等现代浏览器；
 - 企业微信群机器人 Webhook（可选，不配置也能使用网页和本地同步）。
 
-构建脚本使用 `javac --release 11` 编译，生成的 class 文件面向 Java 11。当前开发环境使用 OpenJDK 25 构建验证。
+构建脚本使用 `javac -source 1.8 -target 1.8`，生成的 class 文件面向 Java 8（字节码 major 52），JDK 8 自己也能构建。输入流读取、进程启动和 `jar cfe` 均使用 Java 8 可用写法；当前开发环境使用 OpenJDK 25 构建验证。
 
 ## 2. 构建与运行
 
@@ -203,4 +203,4 @@ v0.1-java/
 
 `v0.0-python` 是保留的 Python 封存版，本次 Java 实现不修改它。Java 版沿用其前端、同步协议、数据字段、提醒去重键和周总结格式，便于对照与迁移；但两个版本不会自动合并运行数据，也不应同时运行。
 
-本版没有新增 Python 版的 exe/Inno Setup 打包和开机自启安装功能；跨平台交付物是可执行 jar，运行机器需要安装 JDK 11+。
+本版没有新增 Python 版的 exe/Inno Setup 打包和开机自启安装功能；跨平台交付物是可执行 jar，运行机器需要安装 JDK 8+。

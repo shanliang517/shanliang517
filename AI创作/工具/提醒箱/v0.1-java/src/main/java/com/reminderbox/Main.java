@@ -108,8 +108,8 @@ public final class Main {
         } else {
             builder = new ProcessBuilder("xdg-open", url);
         }
-        builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
-        builder.redirectError(ProcessBuilder.Redirect.DISCARD);
+        // Java 9 才有 ProcessBuilder.Redirect.DISCARD。
+        // 这里不重定向子进程输出，保持 Java 8 兼容；系统 opener 通常不会持续输出。
         builder.start();
     }
 }
