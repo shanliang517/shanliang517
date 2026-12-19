@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="提醒箱">
+  <defs>
+    <linearGradient id="neon" x1="16" y1="16" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset=".5" stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="hot" x1="94" y1="21" x2="110" y2="37" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f472b6"/>
+      <stop offset="1" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="bg" x1="64" y1="5" x2="64" y2="123" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#171f39"/>
+      <stop offset="1" stop-color="#070a14"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="64" cy="69" r="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="11" height="11" patternUnits="userSpaceOnUse">
+      <path d="M11 0H0V11" fill="none" stroke="#78a0ff" stroke-width=".3" opacity=".18"/>
+    </pattern>
+    <clipPath id="tile">
+      <rect x="5" y="5" width="118" height="118" rx="28"/>
+    </clipPath>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="1.8" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 深色底板：渐变 + 细网格 + 中央青色光晕 -->
+  <g clip-path="url(#tile)">
+    <rect x="5" y="5" width="118" height="118" fill="url(#bg)"/>
+    <rect x="5" y="5" width="118" height="118" fill="url(#grid)"/>
+    <rect x="5" y="5" width="118" height="118" fill="url(#halo)"/>
+  </g>
+  <rect x="5" y="5" width="118" height="118" rx="28" fill="none" stroke="url(#neon)" stroke-width="2.25"/>
+
+  <!-- 表盘：深色面 + 霓虹渐变表圈 -->
+  <circle cx="64" cy="69" r="31.25" fill="#090e1b"/>
+  <circle cx="64" cy="69" r="31.25" fill="none" stroke="url(#neon)" stroke-width="5" filter="url(#glow)"/>
+
+  <!-- 四个刻度 -->
+  <g stroke="#64748b" stroke-width="2.25" stroke-linecap="round">
+    <path d="M64 42.75v5"/>
+    <path d="M64 90.25v5"/>
+    <path d="M37.75 69h5"/>
+    <path d="M85.25 69h5"/>
+  </g>
+
+  <!-- 指针摆成 10:10，视觉上更稳 -->
+  <g stroke-linecap="round" filter="url(#glow)">
+    <path d="M64 69L78.75 60.5" stroke="#22d3ee" stroke-width="3.75"/>
+    <path d="M64 69L53 62.63" stroke="#c084fc" stroke-width="3.75"/>
+  </g>
+  <circle cx="64" cy="69" r="3" fill="#e0f2fe"/>
+
+  <!-- 右上角提醒红点 + 两圈声波 -->
+  <g filter="url(#glow)">
+    <circle cx="99" cy="29" r="4.75" fill="url(#hot)"/>
+    <path d="M101.5 18.8A10.5 10.5 0 0 1 109.4 30.1" fill="none" stroke="url(#hot)" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M102.75 13.96A15.5 15.5 0 0 1 114.4 30.6" fill="none" stroke="url(#hot)" stroke-width="1.25" stroke-linecap="round"/>
+  </g>
+</svg>

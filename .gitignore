@@ -1,12 +1,13 @@
-# 提醒箱本地服务：Webhook 地址属于个人凭据，运行数据也不入库
-AI创作/工具/提醒箱/config.json
-AI创作/工具/提醒箱/data/
+# 提醒箱各版本：Webhook 地址属于个人凭据，运行数据和构建产物不入库
+AI创作/工具/提醒箱/v0.0-python/config.json
+AI创作/工具/提醒箱/v0.0-python/data/
+AI创作/工具/提醒箱/v0.0-python/build/
+AI创作/工具/提醒箱/v0.0-python/ReminderBox.exe
+AI创作/工具/提醒箱/v0.0-python/installer/
+AI创作/工具/提醒箱/v0.1-java/config.json
+AI创作/工具/提醒箱/v0.1-java/data/
+AI创作/工具/提醒箱/v0.1-java/build/
 __pycache__/
-
-# PyInstaller 打包产物，不入库
-AI创作/工具/提醒箱/build/
-AI创作/工具/提醒箱/ReminderBox.exe
-AI创作/工具/提醒箱/installer/
 
 # 用户上传的截图只留在本机，避免误提交
 .uploads/
