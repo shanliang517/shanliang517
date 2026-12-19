@@ -84,7 +84,7 @@ def send_weekly_summary(webhook_url, records, week_start, week_end):
     ]
     for record in records:
         done_at = time.localtime(record["doneAt"] / 1000)
-        text = (record.get("text") or "未命名事项").strip()
+        text = (record.get("text") or "图片记录").strip()
         tested = "【已提测】" if record.get("tested") else ""
         lines.append("> {} 周{}：{}{}".format(
             time.strftime("%m-%d", done_at), weekdays[done_at.tm_wday], text, tested
@@ -98,7 +98,17 @@ def send_weekly_summary(webhook_url, records, week_start, week_end):
             webhook_url,
             {"msgtype": "markdown", "markdown": {"content": "\n".join(lines)}},
         )
-        log("已推送周总结：{} 条工作记录".format(len(records)))
+        # 工作记录里的截图也推到企微；每条最多 3 张、整周最多 9 张，避免刷屏
+        sent_images = 0
+        for record in records:
+            for image in (record.get("images") or [])[:3]:
+                if sent_images >= 9:
+                    break
+                _send_image(webhook_url, image)
+                sent_images += 1
+            if sent_images >= 9:
+                break
+        log("已推送周总结：{} 条工作记录，{} 张图片".format(len(records), sent_images))
         return True
     except Exception as error:
         log("周总结推送失败：", error)
