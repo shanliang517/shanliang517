@@ -65,6 +65,46 @@ def _send_image(webhook_url, data_url):
     )
 
 
+def send_weekly_summary(webhook_url, records, week_start, week_end):
+    """推送一周完成总结（markdown）。
+
+    records 是 store.records_between() 返回的记录，已按完成时间正序；
+    week_start / week_end 是这一周的周一、周日（date 对象），只用于标题。
+    上周没有任何记录时由调用方跳过，不打扰用户。
+    """
+    if not webhook_url:
+        return False
+
+    weekdays = "一二三四五六日"
+    lines = [
+        "**📋 上周完成总结**",
+        "> <font color=\"comment\">{} 至 {}</font>".format(
+            week_start.strftime("%m-%d"), week_end.strftime("%m-%d")
+        ),
+    ]
+    for record in records:
+        done_at = time.localtime(record["doneAt"] / 1000)
+        text = (record.get("text") or "图片提醒").strip()
+        tested = "【已提测】" if record.get("tested") else ""
+        lines.append("> {} 周{}：{}{}".format(
+            time.strftime("%m-%d", done_at), weekdays[done_at.tm_wday], text, tested
+        ))
+        note = (record.get("doneNote") or "").strip()
+        if note:
+            lines.append("> <font color=\"comment\">备注：{}</font>".format(note))
+
+    try:
+        _post_json(
+            webhook_url,
+            {"msgtype": "markdown", "markdown": {"content": "\n".join(lines)}},
+        )
+        log("已推送周总结：{} 条完成记录".format(len(records)))
+        return True
+    except Exception as error:
+        log("周总结推送失败：", error)
+        return False
+
+
 def send_item(webhook_url, item):
     """推送一条提醒（markdown 文字 + 最多 3 张图片）。
 

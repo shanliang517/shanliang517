@@ -133,14 +133,17 @@ def make_server(port, store, config):
                 length = int(self.headers.get("Content-Length") or 0)
                 payload = json.loads(self.rfile.read(length).decode("utf-8"))
                 incoming = payload.get("items") or []
+                records = payload.get("records")  # 完成记录（可选，旧版页面没有）
                 if not isinstance(incoming, list):
                     raise ValueError("items 不是数组")
+                if records is not None and not isinstance(records, list):
+                    raise ValueError("records 不是数组")
             except Exception:
                 self._send_json({"error": "请求格式不对"}, 400)
                 return
 
             # 2. 整体替换服务端保存的列表（页面数据为准）
-            store.replace_items(incoming)
+            store.replace_items(incoming, records)
             self._send_json({"ok": True, "count": len(incoming)})
 
     # 绑定 127.0.0.1：只接受本机访问，更安全

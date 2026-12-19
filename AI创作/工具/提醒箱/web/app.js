@@ -10,9 +10,11 @@
  *   4. 时间格式化
  *   5. 渲染列表
  *   6. 输入区（文字、图片、快捷时间）
- *   7. 鼠标/键盘交互（完成、删除、编辑、粘贴、拖拽）
+ *   7. 鼠标/键盘交互（完成、提测、删除、编辑、粘贴、拖拽）
  *   8. 到点弹窗
- *   9. 备份导入导出
+ *   9. 编辑弹层 / 看大图
+ *   9.5 完成备注 / 完成记录 / 周总结
+ *  10. 备份导入导出
  *  10. 启动
  *
  * 数据流：用户操作 → 修改 items 数组 → persist() 存本机 → commit() 重绘并同步给本地服务
@@ -181,10 +183,22 @@
         images: i.images || []
       }));
 
+    // 完成记录也同步一份：服务端周二推送「上周完成总结」时要用。
+    // 只带文字字段、不带图片，避免请求体过大。
+    const records = items
+      .filter((i) => i.done && i.doneAt)
+      .map((i) => ({
+        id: i.id,
+        text: i.text,
+        doneAt: i.doneAt,
+        doneNote: i.doneNote || '',
+        tested: !!i.tested
+      }));
+
     fetch('/api/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: payload })
+      body: JSON.stringify({ items: payload, records })
     }).catch(() => {}); // 服务没开时静默失败，不影响页面本身
   }
 
@@ -299,6 +313,16 @@
       ? `<span class="badge${late ? ' danger' : ''}">${relTime(it.dueAt)}</span><span>${absTime(it.dueAt)}</span>`
       : '<span>没有提醒时间</span>';
 
+    // 已完成条目额外显示：完成时间、「已提测」标记、完成时写下的备注。
+    // 这些信息同时会出现在「完成记录」和周总结里。
+    const doneMeta = it.done && it.doneAt
+      ? `<span>完成于 ${absTime(it.doneAt)}</span>`
+      : '';
+    const testedBadge = it.tested ? '<span class="badge ok">已提测</span>' : '';
+    const note = it.done && it.doneNote
+      ? `<p class="note">备注：${escapeHtml(it.doneNote)}</p>`
+      : '';
+
     // 图片缩略图；data-i 记录是第几张，点击看大图时用
     const thumbs = it.images && it.images.length
       ? `<div class="thumbs">${it.images
@@ -310,10 +334,12 @@
       <input class="cb" type="checkbox" data-act="toggle" ${it.done ? 'checked' : ''} aria-label="标记完成">
       <div class="main">
         <p class="text">${it.text ? escapeHtml(it.text) : '<span class="ph">图片提醒</span>'}</p>
-        <div class="meta">${meta}</div>
+        <div class="meta">${meta}${doneMeta}${testedBadge}</div>
+        ${note}
         ${thumbs}
       </div>
       <div class="acts">
+        ${it.done ? '' : '<button class="ico" data-act="test" title="提测：记一笔，周二总结直接用">🚀</button>'}
         <button class="ico" data-act="edit" title="编辑">✎</button>
         <button class="ico del" data-act="del" title="删除">✕</button>
       </div>
@@ -536,10 +562,19 @@
      7. 交互：完成 / 删除 / 编辑 / 粘贴 / 拖拽
      ============================================================ */
 
-  /** 勾选或取消勾选「完成」。 */
+  /** 勾选或取消勾选「完成」。
+   *  勾选时不立刻置为完成，而是先弹备注框（可留空），
+   *  这样周二写周总结时有据可查；取消勾选则清掉完成信息。
+   */
   function setDone(it, done) {
-    it.done = done;
-    it.doneAt = done ? Date.now() : null;
+    if (done) {
+      openNote(it, 'done');
+      return;
+    }
+    it.done = false;
+    it.doneAt = null;
+    it.doneNote = '';
+    it.tested = false;
     persist(it);
     commit();
   }
@@ -587,6 +622,10 @@
       return;
     }
     if (act === 'toggle') return; // 复选框交给下面的 change 事件处理
+    if (act === 'test') {
+      openNote(it, 'test'); // 🚀 提测：记录备注并标记完成
+      return;
+    }
     if (act === 'edit') {
       openEdit(it);
       return;
@@ -646,7 +685,8 @@
 
   // 粘贴截图（弹层打开时不接管，避免干扰弹层里的粘贴）
   document.addEventListener('paste', (e) => {
-    if (!$('#alertOv').hidden || !$('#editOv').hidden || !$('#zoomOv').hidden) return;
+    if (!$('#alertOv').hidden || !$('#editOv').hidden || !$('#zoomOv').hidden
+        || !$('#noteOv').hidden || !$('#logOv').hidden) return;
     const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
     if (files.length) {
       e.preventDefault();
@@ -885,9 +925,192 @@
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (!$('#zoomOv').hidden) { $('#zoomOv').hidden = true; return; }
+    if (!$('#logOv').hidden) { $('#logOv').hidden = true; return; }
+    if (!$('#noteOv').hidden) { closeNote(); return; }
     if (!$('#editOv').hidden) { $('#editCancel').click(); return; }
     if (!$('#alertOv').hidden) nextAlert();
   });
+
+  /* ============================================================
+     9.5 完成备注 / 提测 / 完成记录 / 周总结
+     ------------------------------------------------------------
+     解决「做完就忘、周二写总结抓瞎」的问题：
+     - 勾选完成、或点 🚀 提测时，可顺手补一句备注（可留空）；
+     - 完成时间用条目上的 doneAt，备注存 doneNote，提测存 tested=true；
+     - 「完成记录」弹层按周查看，支持一键复制成周总结文本；
+     - 这些记录也会随 /api/sync 同步给本地服务，用于周二企微推送。
+     ============================================================ */
+
+  let noteTarget = null;  // 正在写备注的条目
+  let noteMode = 'done';  // 'done' 普通完成；'test' 提测（会多一个「已提测」标记）
+
+  /** 打开备注弹层。备注可留空，直接点保存也算完成。 */
+  function openNote(it, mode) {
+    noteTarget = it;
+    noteMode = mode;
+    $('#noteTitle').textContent = mode === 'test' ? '🚀 提测记录' : '✅ 完成记录';
+    $('#noteText').textContent = it.text || '（图片提醒）';
+    $('#noteHint').textContent = mode === 'test'
+      ? '记一句提测内容，周二总结自动汇总（可留空）'
+      : '记一句完成了什么，周二总结自动汇总（可留空）';
+    $('#noteInput').value = '';
+    $('#noteOv').hidden = false;
+    $('#noteInput').focus();
+  }
+
+  /** 关闭备注弹层；render() 会把复选框恢复成条目的真实状态。 */
+  function closeNote() {
+    $('#noteOv').hidden = true;
+    noteTarget = null;
+    render();
+  }
+
+  /** 真正写入完成状态：完成时间 + 备注 + 是否提测。 */
+  function finishItem(it, tested, note) {
+    it.done = true;
+    it.doneAt = Date.now();
+    it.doneNote = note;
+    it.tested = tested;
+    persist(it);
+    commit();
+  }
+
+  $('#noteSave').addEventListener('click', () => {
+    if (!noteTarget) return;
+    finishItem(noteTarget, noteMode === 'test', $('#noteInput').value.trim());
+    $('#noteOv').hidden = true;
+    noteTarget = null;
+  });
+  $('#noteCancel').addEventListener('click', closeNote);
+
+  // 备注框里 Ctrl/Cmd + Enter 直接保存
+  $('#noteInput').addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      $('#noteSave').click();
+    }
+  });
+
+  // ---------- 周范围计算：一周从周一开始，周日结束 ----------
+
+  /** 取出 date 所在周的周一 00:00。 */
+  function mondayOf(date) {
+    const d = new Date(date);
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - (d.getDay() + 6) % 7); // getDay() 周日是 0，换算成「周一为一周开头」
+    return d;
+  }
+
+  /**
+   * 返回某一周的时间范围 [开始, 结束)。
+   * offset = 0 表示本周，-1 表示上周（周二总结默认看上周）。
+   */
+  function weekRange(offset) {
+    const start = mondayOf(new Date());
+    start.setDate(start.getDate() + offset * 7);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 7);
+    return [start.getTime(), end.getTime()];
+  }
+
+  /** 本周/上周内完成的条目，按完成时间倒序。 */
+  function recordsOfWeek(offset) {
+    const [start, end] = weekRange(offset);
+    return items
+      .filter((i) => i.done && i.doneAt >= start && i.doneAt < end)
+      .sort((a, b) => b.doneAt - a.doneAt);
+  }
+
+  const dayLabel = (ms) => {
+    const d = new Date(ms);
+    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} 周${'日一二三四五六'[d.getDay()]}`;
+  };
+
+  /** 生成可直接粘贴进周报的纯文本总结（按完成时间正序）。 */
+  function summaryText(offset) {
+    const list = recordsOfWeek(offset).slice().reverse();
+    const title = offset === 0 ? '本周完成：' : '上周完成：';
+    if (!list.length) return title + '\n（暂无记录）';
+
+    const lines = [title];
+    list.forEach((it) => {
+      lines.push(`- ${dayLabel(it.doneAt)}：${it.text || '图片提醒'}${it.tested ? '【已提测】' : ''}`);
+      if (it.doneNote) lines.push(`  备注：${it.doneNote}`);
+    });
+    return lines.join('\n');
+  }
+
+  // ---------- 完成记录弹层 ----------
+
+  let logWeekOffset = 0; // 0 本周，-1 上周
+
+  function renderLog() {
+    const list = recordsOfWeek(logWeekOffset);
+    const [start, end] = weekRange(logWeekOffset);
+    $('#logRange').textContent = `${dayLabel(start).slice(0, 5)} ~ ${dayLabel(end - 86400000).slice(0, 5)}`;
+
+    // 切换「本周 / 上周」按钮的高亮
+    $('#logWeek').querySelectorAll('.chip').forEach((chip) => {
+      chip.classList.toggle('on', Number(chip.dataset.week) === logWeekOffset);
+    });
+
+    if (!list.length) {
+      $('#logBody').innerHTML = '<p class="hint">这一周还没有完成记录。完成或提测时会自动记在这里。</p>';
+      return;
+    }
+
+    // 按天分组：同一天的多条记录放在一个小节里
+    const days = [];
+    list.forEach((it) => {
+      const key = dayLabel(it.doneAt);
+      let day = days.find((d) => d.key === key);
+      if (!day) {
+        day = { key, entries: [] };
+        days.push(day);
+      }
+      day.entries.push(it);
+    });
+
+    $('#logBody').innerHTML = days.map((day) => `<section class="log-day">
+      <h4>${day.key}</h4>
+      ${day.entries.map((it) => `<div class="log-entry">
+        <p class="log-text">${escapeHtml(it.text || '图片提醒')}${it.tested ? ' <span class="badge ok">已提测</span>' : ''}</p>
+        ${it.doneNote ? `<p class="note">备注：${escapeHtml(it.doneNote)}</p>` : ''}
+      </div>`).join('')}
+    </section>`).join('');
+  }
+
+  $('#logBtn').addEventListener('click', () => {
+    renderLog();
+    $('#logOv').hidden = false;
+  });
+  $('#logClose').addEventListener('click', () => { $('#logOv').hidden = true; });
+
+  // 「本周 / 上周」切换
+  $('#logWeek').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-week]');
+    if (!chip) return;
+    logWeekOffset = Number(chip.dataset.week);
+    renderLog();
+  });
+
+  /** 复制周总结到剪贴板；权限被拒时退回 execCommand 方案。 */
+  async function copySummary() {
+    const text = summaryText(logWeekOffset);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('周总结已复制，直接粘贴到周报里');
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy'); // 老浏览器兜底
+      ta.remove();
+      toast(ok ? '周总结已复制' : '复制失败，请手动选择文本复制');
+    }
+  }
+  $('#logCopy').addEventListener('click', copySummary);
 
   /* ============================================================
      10. 备份：导出 / 导入

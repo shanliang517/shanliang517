@@ -23,7 +23,11 @@
         <p class="sub" id="statLine">先把要记的事丢进来，到点叫你。</p>
       </div>
     </div>
-    <button class="bell" id="notifyBtn" title="允许后，切到别的标签页也能收到提醒">🔔 开启通知</button>
+    <div class="top-actions">
+      <!-- 完成记录：按周查看「完成/提测」过的事，一键复制周总结 -->
+      <button class="bell" id="logBtn" title="查看完成记录并复制周总结">📋 完成记录</button>
+      <button class="bell" id="notifyBtn" title="允许后，切到别的标签页也能收到提醒">🔔 开启通知</button>
+    </div>
   </header>
 
   <!-- ========== 输入区：写内容、贴图片、选时间 ========== -->
@@ -96,6 +100,41 @@
     <div class="row-end">
       <button class="btn" id="editCancel">取消</button>
       <button class="btn primary" id="editSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 完成 / 提测备注弹层 ========== -->
+<div class="overlay" id="noteOv" hidden>
+  <div class="sheet" role="dialog">
+    <h3 id="noteTitle">✅ 完成记录</h3>
+    <p class="alert-time" id="noteText"></p>
+    <p class="hint" id="noteHint">记一句完成了什么，周二总结自动汇总（可留空）</p>
+    <textarea id="noteInput" placeholder="例如：修复订单页金额精度问题，已提测（可留空）"></textarea>
+    <div class="row-end">
+      <button class="btn" id="noteCancel">取消</button>
+      <button class="btn primary" id="noteSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 完成记录 / 周总结弹层 ========== -->
+<div class="overlay" id="logOv" hidden>
+  <div class="sheet" role="dialog">
+    <div class="log-head">
+      <h3>📋 完成记录</h3>
+      <button class="ico" id="logClose" title="关闭">✕</button>
+    </div>
+    <div class="crow">
+      <div class="chips" id="logWeek">
+        <button class="chip on" data-week="0">本周</button>
+        <button class="chip" data-week="-1">上周</button>
+      </div>
+      <span class="hint" id="logRange"></span>
+    </div>
+    <div class="log-body" id="logBody"></div>
+    <div class="row-end">
+      <button class="btn primary" id="logCopy">复制周总结</button>
     </div>
   </div>
 </div>

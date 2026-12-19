@@ -50,6 +50,9 @@ DEFAULT_CONFIG = {
     "port": 8765,             # 本地网页服务端口，浏览器访问 http://127.0.0.1:8765
     "webhook_url": "",        # 企业微信群机器人地址，留空则不推送
     "interval_seconds": 15,   # 后台每隔多少秒检查一次到期提醒
+    # 每周总结推送：默认每周二 09:30 把「上周完成/提测记录」推到企微。
+    # weekday 用 1~7 表示周一到周日；enabled 改成 false 可关闭。
+    "weekly_summary": {"enabled": True, "weekday": 2, "time": "09:30"},
 }
 
 
