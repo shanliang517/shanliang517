@@ -117,7 +117,7 @@
     <aside>
       <section class="panel">
         <h3>玩法</h3>
-        <p>按 <b>空格</b> 或点「发球」：弹珠从右侧轨道射入顶部，穿过钉阵落入口袋。<br>
+        <p>按 <b>空格</b> 或点「发球」：弹珠从顶部出球口落下，被左右摆动的挡板打散，再穿过钉阵落入口袋。<br>
         每发球消耗 <b>1 玉</b>，落袋会返还玉数并计分；连击越高加分越多。玉用完即结束。</p>
       </section>
 
@@ -150,7 +150,7 @@
   const STEP = 1 / 120;
   const START_BALLS = 60;
 
-  const POCKET_L = 10, POCKET_R = W - 36, POCKET_N = 7;
+  const POCKET_L = 10, POCKET_R = W - 10, POCKET_N = 7;
   const PW = (POCKET_R - POCKET_L) / POCKET_N;
   const POCKETS = [
     { pay: 0, pts: 10,   label: '',      color: '#475569' },
@@ -170,13 +170,11 @@
   const feverTag = $('feverTag'), overlay = $('overlay'), ovText = $('ovText');
 
   /* ================= 静态碰撞体 ================= */
-  // 轨道：右侧竖直通道，顶部开口后弹珠向左飘入钉阵
-  const LANE_X = W - 36;
+  // 台面：左右墙 + 顶墙，顶部中央为出球口
   const SEGMENTS = [
     { x1: 8,     y1: 14,  x2: 8,     y2: H - 60 },   // 左墙
-    { x1: W - 6, y1: 14,  x2: W - 6, y2: H - 60 },   // 右外墙
-    { x1: 8,     y1: 14,  x2: W - 6, y2: 14 },       // 顶墙
-    { x1: LANE_X, y1: 150, x2: LANE_X, y2: H - 60 }  // 轨道内墙
+    { x1: W - 8, y1: 14,  x2: W - 8, y2: H - 60 },   // 右墙
+    { x1: 8,     y1: 14,  x2: W - 8, y2: 14 }        // 顶墙
   ];
   for (let i = 1; i < POCKET_N; i++){
     const x = POCKET_L + i * PW;
@@ -184,12 +182,20 @@
   }
 
   const PEGS = [];
-  for (let row = 0, y = 200; y <= 555; row++, y += 34){
+  for (let row = 0, y = 236; y <= 555; row++, y += 34){
     const offset = row % 2 ? 19 : 0;
-    for (let x = 28 + offset; x <= POCKET_R - 12; x += 38){
+    for (let x = 30 + offset; x <= POCKET_R - 14; x += 38){
       PEGS.push({ x, y, r: 4.5 });
     }
   }
+
+  // 顶部左右摆动的挡板：悬挂在出球口下方，周期往复把球打向两侧
+  const SWING = {
+    px: W / 2, py: 116, len: 92, half: 6,
+    amp: 0.95,        // 摆幅（弧度）
+    period: 1.9,      // 一个来回的周期（秒）
+    a: 0, omega: 0
+  };
 
   /* ================= 状态 ================= */
   let S;
@@ -239,9 +245,9 @@
     S.stock--;
     S.launches++;
     S.balls.push({
-      x: W - 21, y: H - 50,
-      vx: -120 - Math.random() * 40,
-      vy: -1320 - Math.random() * 30,
+      x: W / 2 + (Math.random() - 0.5) * 20, y: 30,
+      vx: (Math.random() - 0.5) * 70,
+      vy: 40,
       r: BALL_R, trail: []
     });
     tone(220, 0.09, 'sawtooth', 0.02);
@@ -269,8 +275,63 @@
     }
   }
 
+  // 摆动挡板：轴心圆盘 + 摆杆（胶囊），同时把杆面速度传给弹珠
+  function collideSwing(b){
+    const s = SWING;
+
+    // 轴心
+    const hx = b.x - s.px, hy = b.y - s.py;
+    const hr = b.r + 8;
+    if (hx * hx + hy * hy < hr * hr){
+      const d = Math.hypot(hx, hy) || 0.001;
+      const nx = hx / d, ny = hy / d;
+      b.x = s.px + nx * hr;
+      b.y = s.py + ny * hr;
+      const vn = b.vx * nx + b.vy * ny;
+      if (vn < 0){ b.vx -= 1.7 * vn * nx; b.vy -= 1.7 * vn * ny; }
+      b.vx += nx * 70;
+      b.vy += ny * 70;
+      return;
+    }
+
+    const tipx = s.px + Math.sin(s.a) * s.len;
+    const tipy = s.py + Math.cos(s.a) * s.len;
+    const dx = tipx - s.px, dy = tipy - s.py;
+    const len2 = dx * dx + dy * dy;
+    let t = ((b.x - s.px) * dx + (b.y - s.py) * dy) / len2;
+    t = Math.max(0, Math.min(1, t));
+    const cx = s.px + dx * t, cy = s.py + dy * t;
+    let nx = b.x - cx, ny = b.y - cy;
+    let d = Math.hypot(nx, ny);
+    const rr = b.r + s.half;
+    if (d >= rr) return;
+    if (d < 0.0001){ nx = 1; ny = 0; d = 1; } else { nx /= d; ny /= d; }
+    b.x = cx + nx * rr;
+    b.y = cy + ny * rr;
+
+    // 接触点随挡板摆动的表面速度
+    const proj = Math.hypot(cx - s.px, cy - s.py);
+    const svx = s.omega * proj * Math.cos(s.a);
+    const svy = -s.omega * proj * Math.sin(s.a);
+
+    let rvx = b.vx - svx, rvy = b.vy - svy;
+    const vn = rvx * nx + rvy * ny;
+    if (vn < 0){
+      rvx -= 1.35 * vn * nx;
+      rvy -= 1.35 * vn * ny;
+    }
+    b.vx = rvx + svx;
+    b.vy = rvy + svy;
+    b.vx += (Math.random() - 0.5) * 34;
+  }
+
   function physics(dt){
     S.time += dt;
+
+    // 摆动挡板（正弦往复）
+    const phase = (S.time / SWING.period) * Math.PI * 2;
+    SWING.a = SWING.amp * Math.sin(phase);
+    SWING.omega = SWING.amp * Math.cos(phase) * (Math.PI * 2 / SWING.period);
 
     // 自动发球
     if (S.auto && S.time >= S.nextAuto){
@@ -313,6 +374,9 @@
 
       // 墙体与隔板
       for (let k = 0; k < SEGMENTS.length; k++) collideSegment(b, SEGMENTS[k]);
+
+      // 顶部摆动挡板
+      collideSwing(b);
 
       // 入袋判定
       if (b.y > H - 40){
@@ -453,21 +517,53 @@
       ctx.stroke();
     }
 
-    // 轨道提示
-    ctx.fillStyle = 'rgba(34,211,238,.06)';
-    ctx.fillRect(LANE_X + 2, 150, W - 8 - LANE_X - 2, H - 210);
-    ctx.strokeStyle = 'rgba(34,211,238,.22)';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([6, 8]);
+    // 顶部出球口
+    const ox = W / 2;
+    ctx.fillStyle = 'rgba(34,211,238,.07)';
     ctx.beginPath();
-    ctx.moveTo(W - 21, H - 46);
-    ctx.lineTo(W - 21, 176);
+    ctx.moveTo(ox - 32, 15);
+    ctx.lineTo(ox + 32, 15);
+    ctx.lineTo(ox + 16, 62);
+    ctx.lineTo(ox - 16, 62);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(34,211,238,.45)';
+    ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(34,211,238,.4)';
+    ctx.fillStyle = 'rgba(34,211,238,.75)';
     ctx.font = '10px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('发射轨道', W - 21, H - 26);
+    ctx.fillText('出球口', ox, 82);
+
+    // 摆动挡板轨迹
+    ctx.beginPath();
+    ctx.setLineDash([4, 7]);
+    ctx.strokeStyle = 'rgba(167,139,250,.22)';
+    ctx.lineWidth = 1;
+    ctx.arc(SWING.px, SWING.py, SWING.len, Math.PI / 2 - SWING.amp, Math.PI / 2 + SWING.amp);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 摆动挡板
+    const tipx = SWING.px + Math.sin(SWING.a) * SWING.len;
+    const tipy = SWING.py + Math.cos(SWING.a) * SWING.len;
+    ctx.beginPath();
+    ctx.moveTo(SWING.px, SWING.py);
+    ctx.lineTo(tipx, tipy);
+    ctx.lineWidth = SWING.half * 2;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = fever ? '#fde68a' : '#a78bfa';
+    ctx.shadowColor = fever ? 'rgba(251,191,36,.9)' : 'rgba(167,139,250,.9)';
+    ctx.shadowBlur = 18;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(SWING.px, SWING.py, 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#2b2246';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(167,139,250,.85)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
     // 弹珠
     for (const b of S.balls){
