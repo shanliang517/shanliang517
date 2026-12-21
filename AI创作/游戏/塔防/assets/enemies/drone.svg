@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="无人机">
   <defs>
     <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="1.5" result="b"/>
+      <feGaussianBlur stdDeviation="1" result="b"/>
       <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
   <g filter="url(#glow)">
-    <polygon points="49,32 19,19 19,45" fill="#22d3ee" fill-opacity="0.22" stroke="#22d3ee" stroke-opacity="0.95" stroke-width="1.9" stroke-linejoin="round"/>
-    <line x1="22" y1="32" x2="42" y2="32" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="1.2"/>
+    <polygon points="49,32 19,19 19,45" fill="#22d3ee" fill-opacity="0.22" stroke="#22d3ee" stroke-opacity="0.95" stroke-width="3.32" stroke-linejoin="round"/>
+    <line x1="22" y1="32" x2="42" y2="32" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="2.10"/>
     <circle cx="45" cy="32" r="2.2" fill="#22d3ee"/>
   </g>
 </svg>

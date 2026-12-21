@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="子体">
   <defs>
     <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="1.5" result="b"/>
+      <feGaussianBlur stdDeviation="1" result="b"/>
       <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
   <g filter="url(#glow)">
-    <polygon points="32.00,23.50 39.36,27.75 39.36,36.25 32.00,40.50 24.64,36.25 24.64,27.75" fill="#34d399" fill-opacity="0.32" stroke="#34d399" stroke-opacity="0.95" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="32.00,23.50 39.36,27.75 39.36,36.25 32.00,40.50 24.64,36.25 24.64,27.75" fill="#34d399" fill-opacity="0.32" stroke="#34d399" stroke-opacity="0.95" stroke-width="2.98" stroke-linejoin="round"/>
     <circle cx="32" cy="32" r="2" fill="#34d399"/>
   </g>
 </svg>

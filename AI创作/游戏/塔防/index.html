@@ -247,6 +247,48 @@ const WAVES = [
 ];
 const REVEAL_COST = 15;
 
+/* ================= 矢量素材（assets/） ================= */
+// ink：该素材在 64 单位画布内的实际墨迹直径（实测值）。
+// 各张图留白不同，靠 ink 归一化后才能让塔与怪保持原本的大小比例。
+const SPRITE_INK = {
+  tower: 50.8,
+  drone: 33.4, dart: 49.7, aegis: 42.2, wraith: 37.8,
+  splitter: 46.8, mini: 20.0, boss: 56.6,
+};
+// want：期望在屏幕上呈现的墨迹直径（px），沿用原手绘图形的视觉尺寸
+const SPRITE_WANT = {
+  drone: 22, dart: 24, aegis: 34, wraith: 22,
+  splitter: 28, mini: 15, boss: 54,
+};
+// 素材本身 0° 朝右，需要跟随路径切线旋转的类型
+const SPRITE_ROTATES = ['drone', 'dart', 'aegis'];
+
+const SPRITES = {};
+let pendingSprites = 0;
+function loadSprites() {
+  const add = (key, path, ink, rotates) => {
+    const rec = { img: new Image(), ok: false, ink, rotates: !!rotates };
+    const done = () => {
+      pendingSprites--;
+      if (pendingSprites === 0 && G) buildTowerCards();
+    };
+    rec.img.onload = () => { rec.ok = true; done(); };
+    rec.img.onerror = () => { rec.ok = false; done(); };
+    rec.img.src = path;
+    SPRITES[key] = rec;
+    pendingSprites++;
+  };
+  for (const t of Object.keys(TOWERS)) {
+    for (let lv = 1; lv <= 3; lv++) {
+      add(`tower:${t}:${lv}`, `assets/towers/${t}-lv${lv}.svg`, SPRITE_INK.tower, false);
+    }
+  }
+  for (const k of Object.keys(SPRITE_WANT)) {
+    add(`enemy:${k}`, `assets/enemies/${k}.svg`, SPRITE_INK[k], SPRITE_ROTATES.includes(k));
+  }
+}
+const spriteBox = (rec, want) => want * 64 / rec.ink;
+
 /* ================= 地图 ================= */
 const PATH = [[0, 120], [240, 120], [240, 300], [480, 300], [480, 160], [720, 160], [720, 440], [960, 440]];
 const SEGS = [];
@@ -322,7 +364,7 @@ function buildTowerCards() {
       buildTowerCards(); refreshSel();
     };
     el.appendChild(card);
-    drawTowerGlyph(card.querySelector('canvas').getContext('2d'), key, 17, 17, 1.1, 1);
+    drawTowerGlyph(card.querySelector('canvas').getContext('2d'), key, 17, 17, 0.95, 1);
   }
 }
 function refreshUI() {
@@ -578,6 +620,12 @@ function endGame(won) {
 
 /* ================= 渲染 ================= */
 function drawTowerGlyph(c, type, x, y, scale, level) {
+  const rec = SPRITES[`tower:${type}:${level}`];
+  if (rec && rec.ok) {
+    const box = spriteBox(rec, 29 * scale);
+    c.drawImage(rec.img, x - box / 2, y - box / 2, box, box);
+    return;
+  }
   const col = TOWERS[type].color;
   c.save(); c.translate(x, y); c.scale(scale, scale);
   c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1.6;
@@ -653,60 +701,70 @@ function draw() {
     const phased = e.traits.includes('phase') && e.revealT <= 0;
     ctx.save(); ctx.translate(e.x, e.y);
     ctx.globalAlpha = phased ? 0.32 : 1;
-    ctx.strokeStyle = e.color; ctx.fillStyle = e.color; ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    if (e.type === 'drone') {
-      ctx.rotate(e.ang || 0);
-      ctx.moveTo(e.r, 0); ctx.lineTo(-e.r * 0.8, e.r * 0.75); ctx.lineTo(-e.r * 0.8, -e.r * 0.75); ctx.closePath();
-      ctx.globalAlpha *= 0.3; ctx.fill(); ctx.globalAlpha = phased ? 0.32 : 1; ctx.stroke();
-    } else if (e.type === 'dart') {
-      ctx.rotate(e.ang || 0);
-      ctx.moveTo(e.r + 3, 0); ctx.lineTo(-e.r, e.r * 0.55); ctx.lineTo(-e.r * 0.4, 0); ctx.lineTo(-e.r, -e.r * 0.55); ctx.closePath(); ctx.fill();
-    } else if (e.type === 'aegis') {
-      ctx.rotate((e.ang || 0));
-      ctx.rect(-e.r * 0.8, -e.r * 0.8, e.r * 1.6, e.r * 1.6);
-      ctx.globalAlpha *= 0.3; ctx.fill(); ctx.globalAlpha = phased ? 0.32 : 1; ctx.stroke();
-    } else if (e.type === 'wraith') {
-      ctx.arc(0, 0, e.r * 0.85, 0, Math.PI * 2);
-      if (phased) ctx.setLineDash([3, 3]);
-      ctx.stroke(); ctx.setLineDash([]);
-      ctx.beginPath(); ctx.arc(0, 0, e.r * 0.3, 0, Math.PI * 2); ctx.fill();
-    } else if (e.type === 'splitter' || e.type === 'mini') {
-      for (let i = 0; i < 6; i++) {
-        const a = Math.PI / 3 * i;
-        const px = Math.cos(a) * e.r * 0.85, py = Math.sin(a) * e.r * 0.85;
-        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    const rec = SPRITES['enemy:' + e.type];
+    if (rec && rec.ok) {
+      const box = spriteBox(rec, SPRITE_WANT[e.type]);
+      if (rec.rotates) ctx.rotate(e.ang || 0);
+      ctx.drawImage(rec.img, -box / 2, -box / 2, box, box);
+    } else {
+      // 素材未就绪时的矢量兜底
+      ctx.strokeStyle = e.color; ctx.fillStyle = e.color; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      if (e.type === 'drone') {
+        ctx.rotate(e.ang || 0);
+        ctx.moveTo(e.r, 0); ctx.lineTo(-e.r * 0.8, e.r * 0.75); ctx.lineTo(-e.r * 0.8, -e.r * 0.75); ctx.closePath();
+        ctx.globalAlpha *= 0.3; ctx.fill(); ctx.globalAlpha = phased ? 0.32 : 1; ctx.stroke();
+      } else if (e.type === 'dart') {
+        ctx.rotate(e.ang || 0);
+        ctx.moveTo(e.r + 3, 0); ctx.lineTo(-e.r, e.r * 0.55); ctx.lineTo(-e.r * 0.4, 0); ctx.lineTo(-e.r, -e.r * 0.55); ctx.closePath(); ctx.fill();
+      } else if (e.type === 'aegis') {
+        ctx.rotate((e.ang || 0));
+        ctx.rect(-e.r * 0.8, -e.r * 0.8, e.r * 1.6, e.r * 1.6);
+        ctx.globalAlpha *= 0.3; ctx.fill(); ctx.globalAlpha = phased ? 0.32 : 1; ctx.stroke();
+      } else if (e.type === 'wraith') {
+        ctx.arc(0, 0, e.r * 0.85, 0, Math.PI * 2);
+        if (phased) ctx.setLineDash([3, 3]);
+        ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(0, 0, e.r * 0.3, 0, Math.PI * 2); ctx.fill();
+      } else if (e.type === 'splitter' || e.type === 'mini') {
+        for (let i = 0; i < 6; i++) {
+          const a = Math.PI / 3 * i;
+          const px = Math.cos(a) * e.r * 0.85, py = Math.sin(a) * e.r * 0.85;
+          i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+        }
+        ctx.closePath(); ctx.globalAlpha *= 0.3; ctx.fill(); ctx.globalAlpha = phased ? 0.32 : 1; ctx.stroke();
+      } else if (e.type === 'boss') {
+        for (let i = 0; i < 6; i++) {
+          const a = Math.PI / 3 * i + G.time * 0.5;
+          const px = Math.cos(a) * e.r, py = Math.sin(a) * e.r;
+          i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+        }
+        ctx.closePath(); ctx.globalAlpha = 0.25; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, e.r * 0.45, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.closePath(); ctx.globalAlpha *= 0.3; ctx.fill(); ctx.globalAlpha = phased ? 0.32 : 1; ctx.stroke();
-    } else if (e.type === 'boss') {
-      for (let i = 0; i < 6; i++) {
-        const a = Math.PI / 3 * i + G.time * 0.5;
-        const px = Math.cos(a) * e.r, py = Math.sin(a) * e.r;
-        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
-      }
-      ctx.closePath(); ctx.globalAlpha = 0.25; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, 0, e.r * 0.45, 0, Math.PI * 2); ctx.fill();
     }
-    // 护盾外环
+    // 护盾外环（半径跟随素材实际大小，避免与壁垒自带的虚线环重叠）
+    const shownR = (rec && rec.ok) ? SPRITE_WANT[e.type] / 2 : e.r;
     if (e.shield > 0) {
-      ctx.beginPath(); ctx.arc(0, 0, e.r + 5, 0, Math.PI * 2);
+      ctx.beginPath(); ctx.arc(0, 0, shownR + 4, 0, Math.PI * 2);
       ctx.strokeStyle = '#60a5fa'; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.5;
       ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
     }
     ctx.restore();
     // 血条
     if (e.hp < e.maxHp || e.shield < e.maxShield) {
-      const w = e.r * 2.2;
-      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(e.x - w / 2, e.y - e.r - 12, w, 3);
-      ctx.fillStyle = '#f87171'; ctx.fillRect(e.x - w / 2, e.y - e.r - 12, w * Math.max(0, e.hp / e.maxHp), 3);
+      const w = shownR * 2.2;
+      const top = e.y - shownR - 12;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(e.x - w / 2, top, w, 3);
+      ctx.fillStyle = '#f87171'; ctx.fillRect(e.x - w / 2, top, w * Math.max(0, e.hp / e.maxHp), 3);
       if (e.maxShield > 0 && e.shield > 0) {
-        ctx.fillStyle = '#60a5fa'; ctx.fillRect(e.x - w / 2, e.y - e.r - 16, w * (e.shield / e.maxShield), 2);
+        ctx.fillStyle = '#60a5fa'; ctx.fillRect(e.x - w / 2, top - 4, w * (e.shield / e.maxShield), 2);
       }
     }
     // 已揭示标记
     if (e.traits.includes('phase') && e.revealT > 0) {
       ctx.fillStyle = '#a78bfa'; ctx.font = '9px monospace'; ctx.textAlign = 'center';
-      ctx.fillText('已揭示', e.x, e.y - e.r - 18); ctx.textAlign = 'left';
+      ctx.fillText('已揭示', e.x, e.y - shownR - 18); ctx.textAlign = 'left';
     }
   }
   // 特效
@@ -780,6 +838,7 @@ document.addEventListener('keydown', ev => {
 });
 $('restartBtn').onclick = newGame;
 
+loadSprites();
 newGame();
 requestAnimationFrame(loop);
 </script>
