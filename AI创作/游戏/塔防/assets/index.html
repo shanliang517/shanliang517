@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>素材库 — 信号防线 SIGNAL LINE</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0d1420;
+    --panel2: #111a2a;
+    --line: #1e2c40;
+    --text: #d7e3f0;
+    --dim: #7d8fa6;
+    --cyan: #22d3ee;
+    --mono: "SF Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+    --sprite-bg: #0a1018;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+  }
+  body.light { --bg: #f4f6f9; --panel: #ffffff; --panel2: #eef2f7; --line: #d8e0ea; --text: #16202e; --dim: #6b7d93; --sprite-bg: #ffffff; }
+  body.checker { --sprite-bg: transparent; }
+  #wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; }
+
+  header {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 16px 20px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; margin-bottom: 20px;
+  }
+  .logo { font-family: var(--mono); font-size: 18px; letter-spacing: 2px; color: var(--cyan); font-weight: 700; }
+  .logo small { display: block; color: var(--dim); font-size: 11px; letter-spacing: 1px; font-weight: 400; margin-top: 2px; }
+  .meta { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--dim); }
+  .meta b { color: var(--cyan); }
+  .ctrl { display: flex; gap: 6px; flex-wrap: wrap; }
+  button {
+    font: 12px var(--mono); color: var(--text); background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 7px; padding: 6px 12px; cursor: pointer;
+  }
+  button:hover { border-color: var(--cyan); }
+  button.on { border-color: var(--cyan); color: var(--cyan); background: rgba(34,211,238,.08); }
+
+  h2 {
+    font: 12px var(--mono); letter-spacing: 3px; color: var(--dim);
+    text-transform: uppercase; margin: 28px 0 12px; display: flex; align-items: center; gap: 10px;
+  }
+  h2::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+  .row {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 14px 18px; margin-bottom: 10px;
+  }
+  .row .who { min-width: 148px; }
+  .row .nm { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .row .nm i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .row .ds { font-size: 11px; color: var(--dim); margin-top: 3px; line-height: 1.5; }
+  .lvset { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .lv { text-align: center; }
+  .lv .box {
+    width: 78px; height: 78px; display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--sprite-bg);
+    transition: border-color .15s, transform .15s;
+  }
+  .lv:hover .box { border-color: var(--cyan); transform: translateY(-2px); }
+  .lv .cap { font: 10px var(--mono); color: var(--dim); margin-top: 5px; letter-spacing: 1px; }
+  .arrow { color: var(--line); font-family: var(--mono); font-size: 16px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px; text-align: center; transition: border-color .15s, transform .15s;
+  }
+  .card:hover { border-color: var(--cyan); transform: translateY(-2px); }
+  .card .box {
+    height: 96px; display: flex; align-items: center; justify-content: center;
+    background: var(--sprite-bg); border-radius: 8px; margin-bottom: 8px;
+  }
+  .card .nm { font-size: 12px; font-weight: 600; }
+  .card .fn { font: 10px var(--mono); color: var(--dim); margin-top: 2px; }
+
+  .note {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 20px; font-size: 12px; color: var(--dim); line-height: 1.9;
+  }
+  .note b { color: var(--text); }
+  .note code {
+    font: 11px var(--mono); background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 4px; padding: 1px 5px; color: var(--cyan);
+  }
+  pre {
+    font: 11px/1.7 var(--mono); background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 8px; padding: 12px 14px; overflow-x: auto; color: var(--text); margin-top: 8px;
+  }
+  pre .k { color: var(--cyan); }
+  pre .c { color: var(--dim); }
+  body.checker .box {
+    background-image:
+      linear-gradient(45deg, rgba(125,143,166,.16) 25%, transparent 25%),
+      linear-gradient(-45deg, rgba(125,143,166,.16) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, rgba(125,143,166,.16) 75%),
+      linear-gradient(-45deg, transparent 75%, rgba(125,143,166,.16) 75%);
+    background-size: 14px 14px;
+    background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+    background-color: var(--bg);
+  }
+  img.spr { display: block; image-rendering: auto; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <div class="logo">素材库<small>SIGNAL LINE · ASSET PACK v1</small></div>
+    <div class="ctrl">
+      <button id="bDark" class="on">深色</button>
+      <button id="bLight">浅色</button>
+      <button id="bCheck">棋盘</button>
+    </div>
+    <div class="ctrl">
+      <button id="s64">64</button>
+      <button id="s96" class="on">96</button>
+      <button id="s128">128</button>
+    </div>
+    <div class="meta"><b id="cnt">19</b> 个 SVG · 64×64 viewBox</div>
+  </header>
+
+  <h2>防御塔 · 三级升级</h2>
+  <div id="towers"></div>
+
+  <h2>敌对单位 · 0° 朝右</h2>
+  <div class="grid" id="enemies"></div>
+
+  <h2>使用说明</h2>
+  <div class="note">
+    <b>画布尺寸</b>：所有素材统一 <code>viewBox="0 0 64 64"</code>，矢量无锯齿，可任意缩放。<br>
+    <b>透明背景</b>：无底板、无背景色，直接叠在地图网格上。点上方「棋盘」可检查边缘。<br>
+    <b>朝向</b>：塔朝正上（无需旋转）；怪朝正右（0°），沿路径移动时按切线角度旋转即可。<br>
+    <b>推荐尺寸</b>：塔 <code>40~48px</code>，小怪 <code>22~30px</code>，Boss <code>72~88px</code>。<br>
+    <b>配色</b>：塔与克制词条绑定固定色（脉冲=青 / 棱镜=蓝 / 相位=紫 / 震荡=绿），请勿改色，颜色本身是克制提示。
+    <pre><span class="c">// 载入并绘制（含朝向旋转）</span>
+<span class="k">const</span> img = <span class="k">new</span> Image();
+img.src = <span class="c">'assets/enemies/wraith.svg'</span>;
+img.onload = () =&gt; ctx.drawImage(img, x - 16, y - 16, 32, 32);
+
+<span class="c">// 按路径切线旋转</span>
+ctx.save();
+ctx.translate(x, y);
+ctx.rotate(angle);
+ctx.drawImage(img, -16, -16, 32, 32);
+ctx.restore();</pre>
+  </div>
+</div>
+
+<script>
+const TOWERS = [
+  { key: 'pulse', name: '脉冲塔', color: '#22d3ee', trait: '克制 · 疾行', ds: '高频单体，三角炮口朝上' },
+  { key: 'prism', name: '棱镜塔', color: '#60a5fa', trait: '克制 · 护盾', ds: '棱镜核心，碎片随等级增多' },
+  { key: 'phase', name: '相位塔', color: '#a78bfa', trait: '克制 · 潜地', ds: '空心环核心，外层弧线随等级展开' },
+  { key: 'nova', name: '震荡塔', color: '#34d399', trait: '克制 · 分裂', ds: '向心冲击环，等级越高扩散层越多' },
+];
+const ENEMIES = [
+  { key: 'drone', name: '无人机', ds: '基础单位' },
+  { key: 'dart', name: '疾行者', ds: '移速 ×1.6' },
+  { key: 'aegis', name: '壁垒', ds: '带护盾环' },
+  { key: 'wraith', name: '潜行者', ds: '虚线=潜地态' },
+  { key: 'splitter', name: '分裂体', ds: '死亡裂成 2 子体' },
+  { key: 'mini', name: '子体', ds: '分裂产物' },
+  { key: 'boss', name: '巨型核心', ds: '波次 8 首领' },
+];
+
+let size = 96;
+
+const towerBox = document.getElementById('towers');
+TOWERS.forEach(t => {
+  const row = document.createElement('div');
+  row.className = 'row';
+  const lvs = [1, 2, 3].map(lv => `
+    <div class="lv">
+      <div class="box"><img class="spr" src="towers/${t.key}-lv${lv}.svg" width="${size}" height="${size}" alt="${t.name} Lv${lv}"></div>
+      <div class="cap">LV${lv}</div>
+    </div>`).join('<span class="arrow">→</span>');
+  row.innerHTML = `<div class="who">
+      <div class="nm"><i style="background:${t.color}"></i>${t.name}</div>
+      <div class="ds">${t.ds}<br><span style="color:${t.color}">${t.trait}</span></div>
+    </div><div class="lvset">${lvs}</div>`;
+  towerBox.appendChild(row);
+});
+
+const enemyBox = document.getElementById('enemies');
+ENEMIES.forEach(e => {
+  const c = document.createElement('div');
+  c.className = 'card';
+  c.innerHTML = `<div class="box"><img class="spr" src="enemies/${e.key}.svg" width="${size}" height="${size}" alt="${e.name}"></div>
+    <div class="nm">${e.name}</div><div class="fn">${e.key}.svg</div>
+    <div class="fn" style="margin-top:4px">${e.ds}</div>`;
+  enemyBox.appendChild(c);
+});
+
+document.getElementById('cnt').textContent = TOWERS.length * 3 + ENEMIES.length;
+
+// 背景切换
+const bgs = { bDark: '', bLight: 'light', bCheck: 'checker' };
+Object.entries(bgs).forEach(([id, cls]) => {
+  document.getElementById(id).onclick = () => {
+    document.body.className = cls;
+    Object.keys(bgs).forEach(k => document.getElementById(k).classList.toggle('on', k === id));
+  };
+});
+
+// 尺寸切换
+[64, 96, 128].forEach(n => {
+  document.getElementById('s' + n).onclick = () => {
+    size = n;
+    document.querySelectorAll('img.spr').forEach(img => { img.width = n; img.height = n; });
+    [64, 96, 128].forEach(m => document.getElementById('s' + m).classList.toggle('on', m === n));
+  };
+});
+</script>
+</body>
+</html>
