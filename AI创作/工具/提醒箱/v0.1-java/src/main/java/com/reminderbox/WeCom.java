@@ -3,6 +3,8 @@ package com.reminderbox;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -106,6 +108,9 @@ public final class WeCom {
                     .append(" · 共 ").append(tasks.size()).append(" 项</font>");
 
             ZoneId zone = ZoneId.systemDefault();
+            double pointsTotalSum = 0d;
+            double pointsAllocatedSum = 0d;
+            int pointsCount = 0;
             for (Map<String, Object> task : tasks) {
                 Long testedAtValue = Store.asLong(task.get("testedAt"));
                 if (testedAtValue == null) {
@@ -123,11 +128,33 @@ public final class WeCom {
                     content.append("\n> <font color=\"comment\">备注：")
                             .append(note).append("</font>");
                 }
+                // 积分：提测后分次发放，归档前应全部分配完
+                Double pointsTotal = numberValue(task.get("pointsTotal"));
+                if (pointsTotal != null) {
+                    double total = pointsTotal.doubleValue();
+                    Double allocatedValue = numberValue(task.get("pointsAllocated"));
+                    double allocated = allocatedValue == null ? 0d : allocatedValue.doubleValue();
+                    pointsCount++;
+                    pointsTotalSum += total;
+                    pointsAllocatedSum += allocated;
+                    content.append("\n> <font color=\"comment\">积分：总 ")
+                            .append(formatPoints(total))
+                            .append(" · 已分配 ").append(formatPoints(allocated))
+                            .append(" · 未分配 ").append(formatPoints(total - allocated))
+                            .append("</font>");
+                }
                 int feedbackCount = feedbacks(task).size();
                 if (feedbackCount > 0) {
                     content.append("\n> <font color=\"comment\">反馈 ")
                             .append(feedbackCount).append(" 条</font>");
                 }
+            }
+
+            if (pointsCount > 0) {
+                content.append("\n> **合计积分：总 ").append(formatPoints(pointsTotalSum))
+                        .append(" · 已分配 ").append(formatPoints(pointsAllocatedSum))
+                        .append(" · 未分配 ").append(formatPoints(pointsTotalSum - pointsAllocatedSum))
+                        .append("**");
             }
 
             if (!sendMarkdown(webhookUrl, content.toString())) {
@@ -310,6 +337,19 @@ public final class WeCom {
     private static String trimmedText(Object value, String fallback) {
         String text = value instanceof String ? ((String) value).trim() : "";
         return text.isEmpty() ? fallback : text;
+    }
+
+    /** 读取积分字段；缺失或不是数字时返回 null，汇总时跳过。 */
+    private static Double numberValue(Object value) {
+        return value instanceof Number ? Double.valueOf(((Number) value).doubleValue()) : null;
+    }
+
+    /** 积分保留两位小数，并去掉多余的 0（12.50 → 12.5，12.00 → 12）。 */
+    private static String formatPoints(double value) {
+        return BigDecimal.valueOf(value)
+                .setScale(2, RoundingMode.HALF_UP)
+                .stripTrailingZeros()
+                .toPlainString();
     }
 
     private static String abbreviate(String text, int maxLength) {

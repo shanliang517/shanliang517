@@ -303,7 +303,10 @@
         testedAt: doneAt,
         archivedAt: null,
         feedbacks: [],
-        linkedTaskIds: []
+        linkedTaskIds: [],
+        // 旧记录没有积分信息，先留空，用户提测后可再补填
+        pointsTotal: null,
+        pointsAllocated: null
       });
     }
     return result;
@@ -314,6 +317,47 @@
      ============================================================ */
 
   const num = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
+
+  /** 积分统一保留两位小数。 */
+  const round2 = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
+
+  /** 解析积分输入：空 → null；非法或负数 → NaN，由调用方提示。 */
+  const parsePoints = (v) => {
+    const s = String(v == null ? '' : v).trim();
+    if (!s) return null;
+    const n = Number(s);
+    return isFinite(n) && n >= 0 ? round2(n) : NaN;
+  };
+
+  const fmtPoints = (v) => (typeof v === 'number' && isFinite(v) ? String(round2(v)) : '—');
+
+  /** 总积分、已分配积分与未分配积分（未分配 = 总 − 已分配，实时计算）。 */
+  function pointsOf(task) {
+    const total = num(task.pointsTotal);
+    const allocated = num(task.pointsAllocated);
+    if (total === null) {
+      return { total: null, allocated, unallocated: null };
+    }
+    const used = allocated === null ? 0 : round2(allocated);
+    return { total: round2(total), allocated: used, unallocated: round2(total - used) };
+  }
+
+  /** 汇总一组任务的积分，只统计已填写总积分的任务。 */
+  function pointsSum(list) {
+    const result = { count: 0, total: 0, allocated: 0, unallocated: 0 };
+    list.forEach((task) => {
+      const p = pointsOf(task);
+      if (p.total === null) return;
+      result.count++;
+      result.total += p.total;
+      result.allocated += p.allocated || 0;
+      result.unallocated += p.unallocated || 0;
+    });
+    result.total = round2(result.total);
+    result.allocated = round2(result.allocated);
+    result.unallocated = round2(result.unallocated);
+    return result;
+  }
 
   function normalizeFeedback(raw) {
     return {
@@ -343,7 +387,10 @@
       feedbacks: Array.isArray(raw.feedbacks) ? raw.feedbacks.map(normalizeFeedback) : [],
       linkedTaskIds: Array.isArray(raw.linkedTaskIds)
         ? raw.linkedTaskIds.filter((x) => typeof x === 'string')
-        : []
+        : [],
+      // 总积分 / 已分配积分，未分配由前两者算出，不单独存储
+      pointsTotal: num(raw.pointsTotal),
+      pointsAllocated: num(raw.pointsAllocated)
     };
   }
 
@@ -418,6 +465,26 @@
       .join('')}</div>`;
   }
 
+  /** 积分区：提测后（已提测 / 反馈解决中）可填写，归档后只读。 */
+  function pointsHtml(task) {
+    const points = pointsOf(task);
+    if (task.status === 'archived') {
+      if (points.total === null && points.allocated === null) return '';
+      return `<div class="points ro">积分：总 ${fmtPoints(points.total)} · 已分配 ${fmtPoints(points.allocated)} · 未分配 ${fmtPoints(points.unallocated)}</div>`;
+    }
+    if (task.status !== 'tested' && task.status !== 'feedback') return '';
+    return `<div class="points" data-points>
+      <div class="points-row">
+        <label>总积分<input type="number" min="0" step="0.01" inputmode="decimal" data-points-total
+          value="${points.total === null ? '' : fmtPoints(points.total)}" placeholder="0"></label>
+        <label>已分配<input type="number" min="0" step="0.01" inputmode="decimal" data-points-allocated
+          value="${points.allocated === null ? '' : fmtPoints(points.allocated)}" placeholder="0"></label>
+        <span class="points-left">未分配 <b data-points-left>${fmtPoints(points.unallocated)}</b></span>
+        <button class="btn mini" data-act="savePoints" title="保存总积分与已分配积分">保存积分</button>
+      </div>
+    </div>`;
+  }
+
   /** 按状态机决定卡片上显示哪些按钮。 */
   function actionsHtml(task) {
     // 删除按钮始终保留：状态机之外的操作，用于清理误建任务
@@ -430,12 +497,12 @@
     }
     if (task.status === 'tested') {
       return '<button class="btn mini" data-act="feedback">反馈</button>'
-        + '<button class="btn mini primary" data-act="archive">完成</button>' + del;
+        + '<button class="btn mini primary" data-act="archive" title="积分分配完才能归档">完成</button>' + del;
     }
     if (task.status === 'feedback') {
       return '<button class="btn mini" data-act="feedback">追加反馈</button>'
         + '<button class="btn mini primary" data-act="retest">反馈提测</button>'
-        + '<button class="btn mini" data-act="archive">完成</button>' + del;
+        + '<button class="btn mini" data-act="archive" title="积分分配完才能归档">完成</button>' + del;
     }
     return '<span class="archived-hint">已归档</span>' + del;
   }
@@ -457,6 +524,7 @@
         ${thumbsHtml(task.images)}
         ${linkedTitles(task) ? `<div class="links">${escapeHtml(linkedTitles(task))}</div>` : ''}
         <div class="task-meta">${meta.join('')}</div>
+        ${pointsHtml(task)}
         ${feedbacksHtml(task)}
       </div>
       <div class="task-acts">${actionsHtml(task)}</div>
@@ -511,6 +579,14 @@
     $('#activeList').innerHTML = active.length
       ? active.map(taskHtml).join('')
       : '<p class="hint">没有进行中的任务，先在上面添加一条。</p>';
+
+    // 所选周积分合计：只统计已填写总积分的任务
+    const weekPoints = pointsSum(weekTasks);
+    const weekPointsEl = $('#weekPoints');
+    weekPointsEl.hidden = weekPoints.count === 0;
+    weekPointsEl.textContent = weekPoints.count
+      ? `${weekOffset === 0 ? '本周' : '上周'}积分：总 ${fmtPoints(weekPoints.total)} · 已分配 ${fmtPoints(weekPoints.allocated)} · 未分配 ${fmtPoints(weekPoints.unallocated)}（${weekPoints.count} 项）`
+      : '';
 
     if (!weekTasks.length) {
       $('#weekList').innerHTML = `<div class="empty">
@@ -640,7 +716,10 @@
       testedAt: tested ? taskTime : null,
       archivedAt: null,
       feedbacks: [],
-      linkedTaskIds
+      linkedTaskIds,
+      // 积分在提测后才填写，新增时先留空
+      pointsTotal: null,
+      pointsAllocated: null
     });
 
     // 清空表单，日期恢复为现在
@@ -677,6 +756,16 @@
       task.status = 'tested';
       task.testedAt = now;
     } else if (act === 'archive' && (task.status === 'tested' || task.status === 'feedback')) {
+      // 提测后代表开发完成，可以分次拿积分；积分全部分配完才正式归档
+      const points = pointsOf(task);
+      if (points.total === null) {
+        toast('先填写并保存总积分，积分分配完才能归档');
+        return;
+      }
+      if (Math.abs(points.unallocated) > 1e-9) {
+        toast(`还有 ${fmtPoints(points.unallocated)} 积分未分配，分配完再归档`);
+        return;
+      }
       task.status = 'archived';
       task.archivedAt = now;
     } else {
@@ -685,6 +774,37 @@
     task.updatedAt = now;
     commit();
     toast('已更新为「' + STATUS[task.status] + '」');
+  }
+
+  /** 保存卡片上填写的总积分与已分配积分。 */
+  function savePoints(task, box) {
+    if (!box) return;
+    const totalInput = box.querySelector('[data-points-total]');
+    const allocatedInput = box.querySelector('[data-points-allocated]');
+    const total = parsePoints(totalInput.value);
+    const allocatedRaw = parsePoints(allocatedInput.value);
+
+    if (total === null) {
+      toast('先填写总积分');
+      totalInput.focus();
+      return;
+    }
+    if (Number.isNaN(total) || Number.isNaN(allocatedRaw)) {
+      toast('积分请填 0 或正数，最多两位小数');
+      return;
+    }
+    const allocated = allocatedRaw === null ? 0 : allocatedRaw;
+    if (allocated > total) {
+      toast('已分配积分不能超过总积分');
+      allocatedInput.focus();
+      return;
+    }
+
+    task.pointsTotal = total;
+    task.pointsAllocated = allocated;
+    task.updatedAt = Date.now();
+    commit();
+    toast(allocated === total ? '积分已保存，已分配完毕，可以归档了' : '积分已保存');
   }
 
   let fbTask = null;   // 正在填写反馈的任务
@@ -774,6 +894,26 @@
       }
       return;
     }
+    if (act === 'savePoints') {
+      savePoints(task, hit.closest('[data-points]'));
+      return;
+    }
+    if (act === 'archive') {
+      // 输入框里填了但没保存时，先提醒保存，避免误以为积分已生效
+      const box = host.querySelector('[data-points]');
+      if (box) {
+        const typedTotal = parsePoints(box.querySelector('[data-points-total]').value);
+        const typedAllocated = parsePoints(box.querySelector('[data-points-allocated]').value);
+        const saved = pointsOf(task);
+        const typedUsed = Number.isNaN(typedAllocated) ? NaN : (typedAllocated === null ? 0 : typedAllocated);
+        const savedUsed = saved.allocated === null ? 0 : saved.allocated;
+        if (Number.isNaN(typedTotal) || typedTotal !== saved.total
+          || Number.isNaN(typedUsed) || typedUsed !== savedUsed) {
+          toast('积分还没保存，先点「保存积分」');
+          return;
+        }
+      }
+    }
     if (act === 'feedback') {
       openFeedback(task);
       return;
@@ -793,6 +933,24 @@
       return;
     }
     handleAction(task, act);
+  });
+
+  // 积分输入时即时算出「未分配」，不用等保存
+  document.querySelector('main').addEventListener('input', (e) => {
+    const input = e.target.closest('[data-points-total], [data-points-allocated]');
+    if (!input) return;
+    const box = input.closest('[data-points]');
+    const left = box && box.querySelector('[data-points-left]');
+    if (!left) return;
+
+    const total = parsePoints(box.querySelector('[data-points-total]').value);
+    const allocated = parsePoints(box.querySelector('[data-points-allocated]').value);
+    if (typeof total !== 'number' || Number.isNaN(total)) {
+      left.textContent = '—';
+      return;
+    }
+    const used = typeof allocated === 'number' && !Number.isNaN(allocated) ? allocated : 0;
+    left.textContent = fmtPoints(total - used);
   });
 
   $('#weekChips').addEventListener('click', (e) => {
@@ -912,8 +1070,18 @@
       const images = t.images.length ? `（含 ${t.images.length} 张图）` : '';
       lines.push(`- ${dayLabel(t.testedAt)}：${t.text || '图片任务'}【${STATUS[t.status] || t.status}】${images}`);
       if (t.note) lines.push(`  备注：${t.note}`);
+      const points = pointsOf(t);
+      if (points.total !== null) {
+        lines.push(`  积分：总 ${fmtPoints(points.total)} · 已分配 ${fmtPoints(points.allocated)} · 未分配 ${fmtPoints(points.unallocated)}`);
+      }
       if (t.feedbacks.length) lines.push(`  反馈 ${t.feedbacks.length} 条`);
     });
+
+    // 明细之后追加合计，方便直接贴进周报
+    const sum = pointsSum(list);
+    if (sum.count) {
+      lines.push(`合计积分：总 ${fmtPoints(sum.total)} · 已分配 ${fmtPoints(sum.allocated)} · 未分配 ${fmtPoints(sum.unallocated)}（${sum.count} 项已填写）`);
+    }
     return lines.join('\n');
   }
 
