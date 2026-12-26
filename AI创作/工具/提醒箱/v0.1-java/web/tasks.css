@@ -251,6 +251,40 @@ a.bell.back {
 .btn.mini.danger:hover { background: var(--danger-soft); }
 .task-acts .archived-hint { font-size: 11.5px; color: var(--muted); }
 
+/* ---------- 4.1 积分 ---------- */
+
+/* 提测后填写的总积分 / 已分配积分，未分配由前两者实时算出 */
+.points { margin-top: 8px; }
+.points-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.points-row label { display: inline-flex; align-items: center; gap: 5px; }
+.points-row input {
+  width: 78px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 4px 7px;
+  font-size: 12.5px;
+  color: var(--ink);
+  outline: none;
+}
+.points-row input:focus { border-color: var(--accent); }
+.points-left b { color: var(--ink); }
+.points.ro { font-size: 12.5px; color: var(--muted); }
+
+/* 所选周的积分合计 */
+.points-sum {
+  margin: 0 0 9px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
 /* ---------- 5. 反馈弹层 ---------- */
 
 #fbTaskText { margin: 0 0 8px; word-break: break-word; }
