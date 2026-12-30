@@ -1,17 +1,21 @@
-package com.reminderbox;
+package com.reminderbox.web;
 
+import com.reminderbox.config.Config;
+import com.reminderbox.core.Io;
+import com.reminderbox.core.Json;
+import com.reminderbox.core.Log;
+import com.reminderbox.store.Store;
+import com.reminderbox.store.Task;
+import com.reminderbox.store.TaskJson;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
-import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,28 +24,14 @@ import java.util.concurrent.Executors;
 
 /**
  * 只监听 127.0.0.1 的本地网页与同步 API。
- * 静态文件使用固定白名单，并统一从 classpath 读取，打包 jar 后无需外置 web 目录。
+ * 静态文件由 {@link StaticAssets} 按白名单从 classpath 读取，打包 jar 后无需外置 web 目录。
  */
 public final class HttpApi implements AutoCloseable {
-    private static final Map<String, StaticResource> STATIC_FILES = new HashMap<String, StaticResource>();
-
-    static {
-        STATIC_FILES.put("/", new StaticResource("web/index.html", "text/html; charset=utf-8"));
-        STATIC_FILES.put("/index.html", new StaticResource("web/index.html", "text/html; charset=utf-8"));
-        STATIC_FILES.put("/style.css", new StaticResource("web/style.css", "text/css; charset=utf-8"));
-        STATIC_FILES.put("/app.js", new StaticResource("web/app.js", "text/javascript; charset=utf-8"));
-        STATIC_FILES.put("/icon.svg", new StaticResource("web/icon.svg", "image/svg+xml"));
-        // 周任务独立页面：与提醒页共用 style.css，额外的布局在 tasks.css 里。
-        STATIC_FILES.put("/tasks", new StaticResource("web/tasks.html", "text/html; charset=utf-8"));
-        STATIC_FILES.put("/tasks.html", new StaticResource("web/tasks.html", "text/html; charset=utf-8"));
-        STATIC_FILES.put("/tasks.js", new StaticResource("web/tasks.js", "text/javascript; charset=utf-8"));
-        STATIC_FILES.put("/tasks.css", new StaticResource("web/tasks.css", "text/css; charset=utf-8"));
-    }
-
     private final int port;
     private final Store store;
     private final Config config;
     private final Log log;
+    private final StaticAssets staticAssets = new StaticAssets();
     private HttpServer server;
     private ExecutorService executor;
 
@@ -112,17 +102,14 @@ public final class HttpApi implements AutoCloseable {
 
         if ("/api/tasks".equals(path)) {
             LinkedHashMap<String, Object> response = new LinkedHashMap<String, Object>();
-            response.put("tasks", store.tasks());
+            response.put("tasks", TaskJson.toMaps(store.tasks()));
             sendJson(exchange, 200, response);
             return;
         }
 
-        StaticResource resource = STATIC_FILES.get(path);
-        if (resource == null) {
+        if (!staticAssets.serve(exchange, path)) {
             sendJson(exchange, 404, errorBody("页面不存在"));
-            return;
         }
-        serveStatic(exchange, resource);
     }
 
     private void handlePost(HttpExchange exchange, String path) throws IOException {
@@ -177,17 +164,14 @@ public final class HttpApi implements AutoCloseable {
      * 缺 tasks 字段、元素不是对象、缺少 id 等结构问题都返回 400，避免坏数据写进 tasks.json。
      */
     private void handlePostTasks(HttpExchange exchange) throws IOException {
-        final List<Map<String, Object>> incomingTasks;
+        final List<Task> incomingTasks;
         try {
             byte[] requestBytes = Io.readAll(exchange.getRequestBody());
             Object parsed = Json.parse(new String(requestBytes, StandardCharsets.UTF_8));
             if (!(parsed instanceof Map<?, ?>)) {
                 throw new IllegalArgumentException("请求顶层必须是对象");
             }
-            incomingTasks = readEntries(((Map<?, ?>) parsed).get("tasks"), "tasks");
-            for (Map<String, Object> task : incomingTasks) {
-                validateTask(task);
-            }
+            incomingTasks = TaskJson.parseList(((Map<?, ?>) parsed).get("tasks"));
         } catch (RuntimeException invalidRequest) {
             sendJson(exchange, 400, errorBody("请求格式不对"));
             return;
@@ -205,22 +189,6 @@ public final class HttpApi implements AutoCloseable {
         response.put("ok", Boolean.TRUE);
         response.put("taskCount", Long.valueOf(incomingTasks.size()));
         sendJson(exchange, 200, response);
-    }
-
-    /** 任务最小结构校验：id 必须是非空字符串，status/testedAt 若存在则类型必须正确。 */
-    private static void validateTask(Map<String, Object> task) {
-        Object id = task.get("id");
-        if (!(id instanceof String) || ((String) id).trim().isEmpty()) {
-            throw new IllegalArgumentException("任务缺少 id");
-        }
-        Object status = task.get("status");
-        if (status != null && !(status instanceof String)) {
-            throw new IllegalArgumentException("status 必须是字符串");
-        }
-        Object testedAt = task.get("testedAt");
-        if (testedAt != null && !(testedAt instanceof Number)) {
-            throw new IllegalArgumentException("testedAt 必须是数字或 null");
-        }
     }
 
     /** 校验数组中的每个元素都是对象，防止非法数据在后台调度时才暴露。 */
@@ -243,21 +211,6 @@ public final class HttpApi implements AutoCloseable {
             result.add(copy);
         }
         return result;
-    }
-
-    private void serveStatic(HttpExchange exchange, StaticResource resource) throws IOException {
-        ClassLoader classLoader = HttpApi.class.getClassLoader();
-        try (InputStream input = classLoader.getResourceAsStream(resource.classpathPath)) {
-            if (input == null) {
-                throw new FileNotFoundException("classpath 中缺少 " + resource.classpathPath);
-            }
-            byte[] body = Io.readAll(input);
-            exchange.getResponseHeaders().set("Content-Type", resource.contentType);
-            exchange.sendResponseHeaders(200, body.length);
-            try (OutputStream output = exchange.getResponseBody()) {
-                output.write(body);
-            }
-        }
     }
 
     private static void addCommonHeaders(HttpExchange exchange) {
@@ -290,17 +243,6 @@ public final class HttpApi implements AutoCloseable {
         }
         if (executor != null) {
             executor.shutdownNow();
-        }
-    }
-
-    /** 一个静态路径对应一个 classpath 资源和准确的 MIME 类型。 */
-    private static final class StaticResource {
-        private final String classpathPath;
-        private final String contentType;
-
-        private StaticResource(String classpathPath, String contentType) {
-            this.classpathPath = classpathPath;
-            this.contentType = contentType;
         }
     }
 }

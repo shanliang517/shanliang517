@@ -1,5 +1,12 @@
 package com.reminderbox;
 
+import com.reminderbox.config.Config;
+import com.reminderbox.core.Log;
+import com.reminderbox.job.Scheduler;
+import com.reminderbox.push.WeCom;
+import com.reminderbox.store.Store;
+import com.reminderbox.web.HttpApi;
+
 import java.awt.Desktop;
 import java.awt.GraphicsEnvironment;
 import java.net.URI;

@@ -1,4 +1,7 @@
-package com.reminderbox;
+package com.reminderbox.store;
+
+import com.reminderbox.core.JsonFile;
+import com.reminderbox.core.Log;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -11,8 +14,11 @@ import java.util.Map;
 
 /**
  * 服务端提醒影子副本、独立工作记录、周任务和已推送键的线程安全仓库。
- * HTTP 线程会整体替换列表，调度线程会读取列表并更新 sent.json，
- * 因此所有共享状态访问及对应落盘操作都放在 synchronized 临界区内。
+ *
+ * <p>提醒条目仍以 JSON 对象保存（字段随旧版本变化，保持兼容）；
+ * 周任务使用不可变的 {@link Task} 模型。HTTP 线程会整体替换列表，
+ * 调度线程会读取列表并更新 sent.json，因此所有共享状态访问
+ * 及对应落盘操作都放在 synchronized 临界区内。</p>
  */
 public final class Store {
     private final Path storeFile;
@@ -22,7 +28,7 @@ public final class Store {
 
     private List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
     private List<Map<String, Object>> records = new ArrayList<Map<String, Object>>();
-    private List<Map<String, Object>> tasks = new ArrayList<Map<String, Object>>();
+    private List<Task> tasks = new ArrayList<Task>();
     private LinkedHashMap<String, Object> sent = new LinkedHashMap<String, Object>();
 
     public Store(Path storeFile, Path sentFile, Path tasksFile, Log log) {
@@ -50,14 +56,14 @@ public final class Store {
         try {
             Object storedTasks = JsonFile.read(tasksFile);
             if (storedTasks instanceof Map<?, ?>) {
-                tasks = readEntries(((Map<?, ?>) storedTasks).get("tasks"));
+                tasks = TaskJson.parseStoredList(((Map<?, ?>) storedTasks).get("tasks"));
             } else if (storedTasks instanceof List<?>) {
                 // 兼容直接写成数组的旧格式。
-                tasks = readEntries(storedTasks);
+                tasks = TaskJson.parseStoredList(storedTasks);
             }
         } catch (Exception error) {
             log.error("tasks.json 读取失败，使用空任务列表", error);
-            tasks = new ArrayList<Map<String, Object>>();
+            tasks = new ArrayList<Task>();
         }
 
         try {
@@ -99,19 +105,19 @@ public final class Store {
     }
 
     /** 周任务以浏览器为准确本，整体替换后写入 data/tasks.json。 */
-    public synchronized void replaceTasks(List<Map<String, Object>> newTasks) throws IOException {
-        List<Map<String, Object>> copy = copyEntries(newTasks);
+    public synchronized void replaceTasks(List<Task> newTasks) throws IOException {
+        List<Task> copy = new ArrayList<Task>(newTasks);
         LinkedHashMap<String, Object> root = new LinkedHashMap<String, Object>();
-        root.put("tasks", copy);
+        root.put("tasks", TaskJson.toMaps(copy));
         root.put("updatedAt", Long.valueOf(System.currentTimeMillis() / 1000L));
         // 先落盘成功再替换内存，避免磁盘写失败后内存与文件不一致。
         JsonFile.write(tasksFile, root);
         tasks = copy;
     }
 
-    /** 返回全部任务的副本，供 HTTP GET 使用。 */
-    public synchronized List<Map<String, Object>> tasks() {
-        return copyEntries(tasks);
+    /** 返回全部任务的快照，供 HTTP GET 使用。Task 不可变，浅拷贝列表即可。 */
+    public synchronized List<Task> tasks() {
+        return new ArrayList<Task>(tasks);
     }
 
     public synchronized int taskCount() {
@@ -121,8 +127,8 @@ public final class Store {
     /** 未归档任务数，用于每日提醒里提示还有多少任务没处理完。 */
     public synchronized int unarchivedTaskCount() {
         int count = 0;
-        for (Map<String, Object> task : tasks) {
-            if (!"archived".equals(task.get("status"))) {
+        for (Task task : tasks) {
+            if (!"archived".equals(task.status())) {
                 count++;
             }
         }
@@ -133,21 +139,19 @@ public final class Store {
      * 查询 testedAt 位于 [startInclusive, endExclusive) 的任务，按提测时间正序排列。
      * 周归属只看最后一次进入「已提测」的时间，feedback 不改变该时间。
      */
-    public synchronized List<Map<String, Object>> tasksBetween(long startInclusive, long endExclusive) {
-        List<Map<String, Object>> result = new ArrayList<Map<String, Object>>();
-        for (Map<String, Object> task : tasks) {
-            Long testedAt = asLong(task.get("testedAt"));
+    public synchronized List<Task> tasksBetween(long startInclusive, long endExclusive) {
+        List<Task> result = new ArrayList<Task>();
+        for (Task task : tasks) {
+            Long testedAt = task.testedAt();
             if (testedAt != null && testedAt.longValue() >= startInclusive
                     && testedAt.longValue() < endExclusive) {
-                result.add(copyMap(task));
+                result.add(task);
             }
         }
-        Collections.sort(result, new Comparator<Map<String, Object>>() {
+        Collections.sort(result, new Comparator<Task>() {
             @Override
-            public int compare(Map<String, Object> left, Map<String, Object> right) {
-                Long leftTime = asLong(left.get("testedAt"));
-                Long rightTime = asLong(right.get("testedAt"));
-                return Long.compare(leftTime.longValue(), rightTime.longValue());
+            public int compare(Task left, Task right) {
+                return Long.compare(left.testedAt().longValue(), right.testedAt().longValue());
             }
         });
         return result;

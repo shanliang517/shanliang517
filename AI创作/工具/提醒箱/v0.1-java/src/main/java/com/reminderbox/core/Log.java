@@ -1,4 +1,4 @@
-package com.reminderbox;
+package com.reminderbox.core;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

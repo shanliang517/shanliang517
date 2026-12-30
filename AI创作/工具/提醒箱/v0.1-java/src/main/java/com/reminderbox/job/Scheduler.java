@@ -1,4 +1,10 @@
-package com.reminderbox;
+package com.reminderbox.job;
+
+import com.reminderbox.config.Config;
+import com.reminderbox.core.Log;
+import com.reminderbox.push.WeCom;
+import com.reminderbox.store.Store;
+import com.reminderbox.store.Task;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -166,7 +172,7 @@ public final class Scheduler implements AutoCloseable {
 
         long start = thisMonday.minusDays(7L).atStartOfDay(now.getZone()).toInstant().toEpochMilli();
         long end = thisMonday.atStartOfDay(now.getZone()).toInstant().toEpochMilli();
-        List<Map<String, Object>> tasks = store.tasksBetween(start, end);
+        List<Task> tasks = store.tasksBetween(start, end);
         if (tasks.isEmpty()) {
             // 不写去重键：用户可能在周二补录上周任务，补录后仍应能推送。
             // 同一天只在第一次检查时写日志，避免每 15 秒刷屏。

@@ -1,4 +1,4 @@
-package com.reminderbox;
+package com.reminderbox.core;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

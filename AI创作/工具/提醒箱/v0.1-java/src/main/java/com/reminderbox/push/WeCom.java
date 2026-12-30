@@ -1,4 +1,11 @@
-package com.reminderbox;
+package com.reminderbox.push;
+
+import com.reminderbox.core.Io;
+import com.reminderbox.core.Json;
+import com.reminderbox.core.Log;
+import com.reminderbox.store.Feedback;
+import com.reminderbox.store.Store;
+import com.reminderbox.store.Task;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -94,7 +101,7 @@ public final class WeCom {
      * 推送上周周任务汇总。按 testedAt 列出内容、测试日期、当前状态、备注和反馈条数；
      * 图片可选，任务与反馈里的图片合计最多推送九张，无效或超过 2 MB 的图片只跳过当前一张。
      */
-    public boolean sendTaskWeeklySummary(String webhookUrl, List<Map<String, Object>> tasks,
+    public boolean sendTaskWeeklySummary(String webhookUrl, List<Task> tasks,
             LocalDate weekStart, LocalDate weekEnd) {
         if (webhookUrl == null || webhookUrl.trim().isEmpty()) {
             return false;
@@ -111,28 +118,28 @@ public final class WeCom {
             double pointsTotalSum = 0d;
             double pointsAllocatedSum = 0d;
             int pointsCount = 0;
-            for (Map<String, Object> task : tasks) {
-                Long testedAtValue = Store.asLong(task.get("testedAt"));
+            for (Task task : tasks) {
+                Long testedAtValue = task.testedAt();
                 if (testedAtValue == null) {
                     continue;
                 }
                 ZonedDateTime testedAt = Instant.ofEpochMilli(testedAtValue.longValue()).atZone(zone);
-                String text = trimmedText(task.get("text"), "未命名任务");
+                String text = trimmedText(task.text(), "未命名任务");
                 content.append("\n> ").append(MONTH_DAY.format(testedAt))
                         .append(" 周").append(WEEKDAYS[testedAt.getDayOfWeek().getValue() - 1])
                         .append("：").append(text)
-                        .append(" 【").append(statusLabel(task.get("status"))).append("】");
+                        .append(" 【").append(statusLabel(task.status())).append("】");
 
-                String note = trimmedText(task.get("note"), "");
+                String note = trimmedText(task.note(), "");
                 if (!note.isEmpty()) {
                     content.append("\n> <font color=\"comment\">备注：")
                             .append(note).append("</font>");
                 }
                 // 积分：提测后分次发放，归档前应全部分配完
-                Double pointsTotal = numberValue(task.get("pointsTotal"));
+                Double pointsTotal = task.pointsTotal();
                 if (pointsTotal != null) {
                     double total = pointsTotal.doubleValue();
-                    Double allocatedValue = numberValue(task.get("pointsAllocated"));
+                    Double allocatedValue = task.pointsAllocated();
                     double allocated = allocatedValue == null ? 0d : allocatedValue.doubleValue();
                     pointsCount++;
                     pointsTotalSum += total;
@@ -143,7 +150,7 @@ public final class WeCom {
                             .append(" · 未分配 ").append(formatPoints(total - allocated))
                             .append("</font>");
                 }
-                int feedbackCount = feedbacks(task).size();
+                int feedbackCount = task.feedbacks().size();
                 if (feedbackCount > 0) {
                     content.append("\n> <font color=\"comment\">反馈 ")
                             .append(feedbackCount).append(" 条</font>");
@@ -163,8 +170,8 @@ public final class WeCom {
 
             int imageSlots = 0;
             int sentImages = 0;
-            for (Map<String, Object> task : tasks) {
-                for (Object image : images(task)) {
+            for (Task task : tasks) {
+                for (Object image : task.images()) {
                     if (imageSlots >= 9) {
                         break;
                     }
@@ -176,8 +183,8 @@ public final class WeCom {
                 if (imageSlots >= 9) {
                     break;
                 }
-                for (Map<String, Object> feedback : feedbacks(task)) {
-                    for (Object image : images(feedback)) {
+                for (Feedback feedback : task.feedbacks()) {
+                    for (Object image : feedback.images()) {
                         if (imageSlots >= 9) {
                             break;
                         }
@@ -220,27 +227,6 @@ public final class WeCom {
             return "已归档";
         }
         return "未知状态";
-    }
-
-    /** 读取任务的反馈数组；字段缺失或类型不对时当作空数组。 */
-    private static List<Map<String, Object>> feedbacks(Map<String, Object> task) {
-        Object value = task.get("feedbacks");
-        if (!(value instanceof List<?>)) {
-            return Collections.emptyList();
-        }
-        List<Map<String, Object>> result = new ArrayList<Map<String, Object>>();
-        for (Object element : (List<?>) value) {
-            if (element instanceof Map<?, ?>) {
-                LinkedHashMap<String, Object> copy = new LinkedHashMap<String, Object>();
-                for (Map.Entry<?, ?> entry : ((Map<?, ?>) element).entrySet()) {
-                    if (entry.getKey() instanceof String) {
-                        copy.put((String) entry.getKey(), entry.getValue());
-                    }
-                }
-                result.add(copy);
-            }
-        }
-        return result;
     }
 
     /** 解码 dataURL，检查 2 MB 上限，再按企微要求发送原始字节的 base64 和 md5。 */
@@ -337,11 +323,6 @@ public final class WeCom {
     private static String trimmedText(Object value, String fallback) {
         String text = value instanceof String ? ((String) value).trim() : "";
         return text.isEmpty() ? fallback : text;
-    }
-
-    /** 读取积分字段；缺失或不是数字时返回 null，汇总时跳过。 */
-    private static Double numberValue(Object value) {
-        return value instanceof Number ? Double.valueOf(((Number) value).doubleValue()) : null;
     }
 
     /** 积分保留两位小数，并去掉多余的 0（12.50 → 12.5，12.00 → 12）。 */

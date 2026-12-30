@@ -1,4 +1,7 @@
-package com.reminderbox;
+package com.reminderbox.config;
+
+import com.reminderbox.core.JsonFile;
+import com.reminderbox.core.Log;
 
 import java.io.IOException;
 import java.nio.file.Files;
