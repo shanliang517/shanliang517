@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <title>提醒箱 · 别忘了</title>
-<!-- 网站图标：科技风 SVG，和 exe 图标保持同一套视觉 -->
+<!-- 网站图标：像素金铃，与泰拉瑞亚风格页面保持一致 -->
 <link rel="icon" type="image/svg+xml" href="icon.svg">
-<!-- 样式单独放在 style.css 里；页面逻辑在 app.js 里 -->
+<!-- theme.css 是两页共用的主题；style.css 只放提醒页布局 -->
+<link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -111,6 +112,7 @@
 <div class="toast" id="toast" hidden></div>
 
 <!-- 放在 body 最后：等 HTML 都加载完再执行脚本，JS 里才能直接拿到元素 -->
+<script src="common.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

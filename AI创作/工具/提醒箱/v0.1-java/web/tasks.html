@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <title>周任务 · 提醒箱</title>
 <!-- 网站图标与提醒页保持一致 -->
 <link rel="icon" type="image/svg+xml" href="icon.svg">
-<!-- 共用提醒页的颜色变量与按钮样式，再叠加 tasks.css 的布局 -->
+<!-- theme.css 两页共用，再叠加 style.css 与 tasks.css 的页面布局 -->
+<link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="tasks.css">
 </head>
@@ -135,6 +136,7 @@
 <!-- ========== 底部提示条 ========== -->
 <div class="toast" id="toast" hidden></div>
 
+<script src="common.js"></script>
 <script src="tasks.js"></script>
 </body>
 </html>

@@ -19,24 +19,13 @@
   'use strict';
 
   /* ============================================================
-     1. 通用小工具与状态定义
+     1. 通用小工具与状态定义（工具函数来自 common.js）
      ============================================================ */
 
-  const $ = (selector) => document.querySelector(selector);
-
-  const pad = (n) => String(n).padStart(2, '0');
-
-  // 用户输入拼进 innerHTML 之前必须转义，避免 XSS
-  const escapeHtml = (s) =>
-    String(s).replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    }[c]));
-
-  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const {
+    $, pad, escapeHtml, uid, createStore, shrinkImage, openZoom, toast,
+    toInputValue, fromInputValue
+  } = window.RB;
 
   // 状态字符串与后台、企微文案保持一致
   const STATUS = {
@@ -63,93 +52,12 @@
      - IndexedDB：数据库 reminder-box-tasks，表 tasks，容量大，首选；
      - localStorage：键 reminder-box:tasks，隐私模式等场景兜底。
      任务数量不大，每次变更都整体写一遍，逻辑比逐条增删更简单可靠。
+     具体实现由 common.js 的 createStore 统一处理。
      ============================================================ */
-
-  const LS_KEY = 'reminder-box:tasks';
-  const DB_NAME = 'reminder-box-tasks';
-  const DB_STORE = 'tasks';
 
   let backend = null;   // 实际使用的存储
   let tasks = [];       // 内存中的全部任务
   let weekOffset = 0;   // 0 本周，-1 上周
-
-  function openTasksDB() {
-    return new Promise((resolve, reject) => {
-      let settled = false;
-      const fail = (e) => {
-        if (!settled) {
-          settled = true;
-          reject(e || new Error('idb'));
-        }
-      };
-
-      let req;
-      try {
-        req = indexedDB.open(DB_NAME, 1);
-      } catch (e) {
-        return fail(e);
-      }
-
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(DB_STORE)) {
-          db.createObjectStore(DB_STORE, { keyPath: 'id' });
-        }
-      };
-
-      req.onsuccess = () => {
-        if (settled) return;
-        settled = true;
-        const db = req.result;
-        resolve({
-          kind: 'idb',
-          all: () => new Promise((res, rej) => {
-            const t = db.transaction(DB_STORE, 'readonly');
-            const r = t.objectStore(DB_STORE).getAll();
-            t.oncomplete = () => res(r.result || []);
-            t.onerror = () => rej(t.error);
-          }),
-          saveAll: (list) => new Promise((res, rej) => {
-            const t = db.transaction(DB_STORE, 'readwrite');
-            const store = t.objectStore(DB_STORE);
-            store.clear();
-            list.forEach((task) => store.put(task));
-            t.oncomplete = () => res();
-            t.onerror = () => rej(t.error);
-            t.onabort = () => rej(t.error);
-          })
-        });
-      };
-
-      req.onerror = () => fail(req.error);
-      req.onblocked = () => fail(new Error('blocked'));
-      // 隐私模式下可能一直不回调，1.5 秒后认定失败，退回 localStorage
-      setTimeout(() => fail(new Error('timeout')), 1500);
-    });
-  }
-
-  function localTasksStore() {
-    const read = () => {
-      try {
-        const arr = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
-        return Array.isArray(arr) ? arr : [];
-      } catch {
-        return [];
-      }
-    };
-    const write = (arr) => {
-      try {
-        localStorage.setItem(LS_KEY, JSON.stringify(arr));
-      } catch {
-        toast('本机存储空间不够了，先精简一些图片');
-      }
-    };
-    return {
-      kind: 'local',
-      all: async () => read(),
-      saveAll: async (list) => write(list)
-    };
-  }
 
   async function persistAll() {
     try {
@@ -421,13 +329,6 @@
     return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   };
 
-  const toInputValue = (ms) => {
-    const d = new Date(ms);
-    return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  };
-
-  const fromInputValue = (v) => (v ? new Date(v).getTime() : null);
-
   /* ============================================================
      6. 渲染
      ============================================================ */
@@ -627,44 +528,6 @@
     box.innerHTML = pending
       .map((src, i) => `<div class="p-img"><img src="${src}" alt=""><button data-rm="${i}" title="移除">✕</button></div>`)
       .join('');
-  }
-
-  /** 压缩图片：最长边缩到 1400px 并转成 JPEG，避免截图撑爆浏览器存储。 */
-  function shrinkImage(file) {
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-
-      img.onload = () => {
-        const MAX = 1400;
-        const scale = Math.min(1, MAX / Math.max(img.width, img.height));
-        const w = Math.max(1, Math.round(img.width * scale));
-        const h = Math.max(1, Math.round(img.height * scale));
-
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#fff'; // 透明 PNG 转 JPEG 前先铺白底
-        ctx.fillRect(0, 0, w, h);
-        ctx.drawImage(img, 0, 0, w, h);
-        URL.revokeObjectURL(url);
-
-        try {
-          resolve(canvas.toDataURL('image/jpeg', 0.82));
-        } catch (e) {
-          reject(e);
-        }
-      };
-
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error('图片读取失败'));
-      };
-
-      img.src = url;
-    });
   }
 
   async function addFiles(files) {
@@ -1112,17 +975,6 @@
     if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
   });
 
-  /** 看大图。 */
-  function openZoom(src) {
-    if (!src) return;
-    $('#zoomImg').src = src;
-    $('#zoomOv').hidden = false;
-  }
-
-  $('#zoomOv').addEventListener('click', () => {
-    $('#zoomOv').hidden = true;
-  });
-
   // Esc：先关大图，再关编辑/反馈弹层
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
@@ -1181,32 +1033,17 @@
   $('#copyBtn').addEventListener('click', copySummary);
 
   /* ============================================================
-     10. 底部提示条与启动
+     10. 启动（Toast 来自 common.js）
      ============================================================ */
 
-  let toastTimer = null;
-
-  function toast(msg) {
-    const el = $('#toast');
-    el.innerHTML = `<span>${escapeHtml(msg)}</span>`;
-    el.hidden = false;
-    requestAnimationFrame(() => el.classList.add('show'));
-
-    clearTimeout(toastTimer);
-    const close = () => {
-      el.classList.remove('show');
-      toastTimer = setTimeout(() => { el.hidden = true; }, 220);
-    };
-    toastTimer = setTimeout(close, 3200);
-  }
-
   (async function boot() {
-    // 存储：优先 IndexedDB，失败退回 localStorage
-    try {
-      backend = await openTasksDB();
-    } catch {
-      backend = localTasksStore();
-    }
+    // 存储：IndexedDB 优先，打不开时 common.js 自动退回 localStorage
+    backend = await createStore({
+      dbName: 'reminder-box-tasks',
+      dbVersion: 1,
+      storeName: 'tasks',
+      localStorageKey: 'reminder-box:tasks'
+    });
 
     try {
       tasks = ((await backend.all()) || []).map(normalizeTask).filter(Boolean);

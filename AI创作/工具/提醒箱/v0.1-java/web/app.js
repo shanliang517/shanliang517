@@ -23,28 +23,13 @@
   'use strict'; // 严格模式：一些容易写错的语法会直接报错，便于发现问题
 
   /* ============================================================
-     1. 通用小工具
+     1. 通用小工具（来自 common.js）
      ============================================================ */
 
-  // $ 是 querySelector 的简写，$('#save') 等价于 document.querySelector('#save')
-  const $ = (selector) => document.querySelector(selector);
-
-  // 个位数补零：9 → "09"，用于时间显示
-  const pad = (n) => String(n).padStart(2, '0');
-
-  // 把用户输入的文字安全地放进 HTML。
-  // 如果直接把用户输入拼进 innerHTML，输入里带 <script> 就会被当成代码执行（XSS）。
-  const escapeHtml = (s) =>
-    String(s).replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    }[c]));
-
-  // 生成一个尽量不重复的 id：当前时间(36 进制) + 随机串
-  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const {
+    $, pad, escapeHtml, uid, createStore, shrinkImage, openZoom, toast,
+    toInputValue, fromInputValue
+  } = window.RB;
 
   /* ============================================================
      2. 存储
@@ -53,107 +38,12 @@
      - IndexedDB：容量大，适合存截图（dataURL 字符串很长）——首选；
      - localStorage：几乎所有浏览器都有，但容量只有几 MB——兜底。
 
-     外部只通过 backend.all() / backend.put() / backend.del() 调用，
-     这样上层代码不用关心底层到底用的是哪一种存储。
+     具体实现由 common.js 的 createStore 统一处理，
+     页面只关心 backend.all() / backend.put() / backend.del()。
      ============================================================ */
 
-  const LS_KEY = 'reminder-box:items';      // localStorage 里提醒的键名
-  let backend = null;                  // 实际使用的存储对象（打开数据库后赋值）
+  let backend = null;                  // 实际使用的存储对象（启动时赋值）
   let items = [];                      // 内存中的全部提醒，页面显示都以它为准
-
-  /**
-   * 把回调风格的 IndexedDB 包装成 Promise，方便用 await 调用。
-   * 返回的对象有三个方法：all() 查全部、put() 存一条、del() 删一条。
-   */
-  function openDB() {
-    return new Promise((resolve, reject) => {
-      let settled = false; // 防止 onsuccess 和超时同时触发
-      const fail = (e) => {
-        if (!settled) {
-          settled = true;
-          reject(e || new Error('idb'));
-        }
-      };
-
-      let req;
-      try {
-        req = indexedDB.open('reminder-box', 2); // 数据库名、版本号；v2 曾新增 logs 表
-      } catch (e) {
-        return fail(e);
-      }
-
-      // 只维护 items 表；历史 logs 表由周任务页在迁移时读取，这里不再创建。
-      // 版本号保持 2，避免升级导致旧数据库中的 logs 表被忽略。
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains('items')) {
-          db.createObjectStore('items', { keyPath: 'id' });
-        }
-      };
-
-      req.onsuccess = () => {
-        if (settled) return;
-        settled = true;
-        const db = req.result;
-        resolve({
-          kind: 'idb',
-          all: () => tx(db, 'readonly', (store) => store.getAll()),
-          put: (it) => tx(db, 'readwrite', (store) => store.put(it)),
-          del: (id) => tx(db, 'readwrite', (store) => store.delete(id))
-        });
-      };
-
-      req.onerror = () => fail(req.error);
-      req.onblocked = () => fail(new Error('blocked'));
-      // 某些隐私模式会一直不给回调，1.5 秒后当作失败，退回 localStorage
-      setTimeout(() => fail(new Error('timeout')), 1500);
-    });
-  }
-
-  /** 执行一次 IndexedDB 事务，并等它完成。storeName 区分提醒表和工作记录表。 */
-  function tx(db, mode, fn, storeName = 'items') {
-    return new Promise((resolve, reject) => {
-      const t = db.transaction(storeName, mode);
-      const r = fn(t.objectStore(storeName));
-      t.oncomplete = () => resolve(r ? r.result : undefined);
-      t.onerror = () => reject(t.error);
-      t.onabort = () => reject(t.error);
-    });
-  }
-
-  /** localStorage 版存储，接口和 openDB() 返回的对象完全一致。 */
-  function localStore() {
-    // 从 localStorage 读出数组；内容坏了就当空数组
-    const read = () => {
-      try {
-        return JSON.parse(localStorage.getItem(LS_KEY) || '[]');
-      } catch {
-        return [];
-      }
-    };
-
-    // 写回 localStorage，空间不足时提示用户
-    const write = (arr) => {
-      try {
-        localStorage.setItem(LS_KEY, JSON.stringify(arr));
-      } catch {
-        toast('本机存储空间不够了，先删掉一些旧图片');
-      }
-    };
-
-    return {
-      kind: 'local',
-      all: async () => read(),
-      put: async (it) => {
-        const arr = read();
-        const i = arr.findIndex((x) => x.id === it.id);
-        if (i >= 0) arr[i] = it; // 已存在就覆盖
-        else arr.push(it);       // 不存在就追加
-        write(arr);
-      },
-      del: async (id) => write(read().filter((x) => x.id !== id))
-    };
-  }
 
   /** 保存单条提醒到本机存储；失败时只弹提示，不打断页面操作。 */
   const persist = (it) => Promise.resolve(backend.put(it)).catch(() => toast('保存失败'));
@@ -276,19 +166,6 @@
     return (diff < 0 ? '逾期 ' : '还有 ') + text;
   }
 
-  /**
-   * 时间戳 → <input type="datetime-local"> 需要的字符串（如 "2026-12-17T18:00"）。
-   * datetime-local 使用的是「本地时间」，而 toISOString() 是 UTC，
-   * 所以要减去时区偏移，显示出来才是用户选的本地时间。
-   */
-  const toInputValue = (ms) => {
-    const d = new Date(ms);
-    return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  };
-
-  /** <input type="datetime-local"> 的值 → 时间戳；空值返回 null。 */
-  const fromInputValue = (v) => (v ? new Date(v).getTime() : null);
-
   /* ============================================================
      5. 渲染列表
      ============================================================ */
@@ -404,48 +281,6 @@
     box.innerHTML = pending
       .map((src, i) => `<div class="p-img"><img src="${src}" alt=""><button data-rm="${i}" title="移除">✕</button></div>`)
       .join('');
-  }
-
-  /**
-   * 压缩图片后再保存。
-   * 手机截图动辄几 MB，直接塞进浏览器存储很快就会满；
-   * 这里把最长边缩到 1400px 并转成 JPEG，通常能压到几百 KB。
-   */
-  function shrinkImage(file) {
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file); // 给本地文件造一个临时地址供 <img> 读取
-      const img = new Image();
-
-      img.onload = () => {
-        const MAX = 1400;
-        const scale = Math.min(1, MAX / Math.max(img.width, img.height)); // 小图不放大
-        const w = Math.max(1, Math.round(img.width * scale));
-        const h = Math.max(1, Math.round(img.height * scale));
-
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#fff'; // 透明 PNG 转 JPEG 会变黑，先铺一层白底
-        ctx.fillRect(0, 0, w, h);
-        ctx.drawImage(img, 0, 0, w, h);
-        URL.revokeObjectURL(url); // 用完释放临时地址
-
-        try {
-          resolve(canvas.toDataURL('image/jpeg', 0.82)); // 0.82 是画质，兼顾清晰度和体积
-        } catch (e) {
-          reject(e);
-        }
-      };
-
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error('图片读取失败'));
-      };
-
-      img.src = url;
-    });
   }
 
   /** 把用户选择/粘贴/拖入的文件里挑出图片，压缩后放进 pending。 */
@@ -881,17 +716,6 @@
     editDraft = null;
   });
 
-  /** 打开看大图。 */
-  function openZoom(src) {
-    if (!src) return;
-    $('#zoomImg').src = src;
-    $('#zoomOv').hidden = false;
-  }
-
-  $('#zoomOv').addEventListener('click', () => {
-    $('#zoomOv').hidden = true;
-  });
-
   // Esc 键：优先关大图 → 关编辑 → 关提醒弹窗
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
@@ -956,45 +780,22 @@
      11. 底部提示条（Toast）
      ============================================================ */
 
-  let toastTimer = null;
-
-  /**
-   * 显示一条底部提示。
-   * @param {string} msg 提示文字
-   * @param {{label: string, run: Function}} [action] 可选的操作按钮（如「撤销」）
-   */
-  function toast(msg, action) {
-    const el = $('#toast');
-    el.innerHTML =
-      `<span>${escapeHtml(msg)}</span>` +
-      (action ? `<button type="button">${escapeHtml(action.label)}</button>` : '');
-    el.hidden = false;
-    requestAnimationFrame(() => el.classList.add('show')); // 下一帧再加类，触发淡入动画
-
-    clearTimeout(toastTimer);
-
-    const close = () => {
-      el.classList.remove('show');
-      toastTimer = setTimeout(() => { el.hidden = true; }, 220);
-    };
-
-    if (action) el.querySelector('button').onclick = () => { action.run(); close(); };
-
-    // 带操作按钮的提示停留更久，给用户时间点「撤销」
-    toastTimer = setTimeout(close, action ? 6000 : 3200);
-  }
+  /* ============================================================
+     11. 底部提示条（Toast，来自 common.js）
+     ============================================================ */
 
   /* ============================================================
      12. 启动
      ============================================================ */
 
   (async function boot() {
-    // 打开存储：优先 IndexedDB，失败（隐私模式等）退回 localStorage
-    try {
-      backend = await openDB();
-    } catch {
-      backend = localStore();
-    }
+    // 打开存储：IndexedDB 优先，打不开时 common.js 自动退回 localStorage
+    backend = await createStore({
+      dbName: 'reminder-box',
+      dbVersion: 2,
+      storeName: 'items',
+      localStorageKey: 'reminder-box:items'
+    });
 
     // 读出历史数据
     try {

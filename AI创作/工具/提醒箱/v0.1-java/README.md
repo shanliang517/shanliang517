@@ -9,6 +9,10 @@
 
 后端只使用 JDK 标准库和 `com.sun.net.httpserver`，不使用 Spring、Maven 或第三方依赖。页面资源打包在 JAR 内，运行不依赖外置 `web/` 目录。
 
+界面为**泰拉瑞亚像素风**：暗色石质面板、金色描边、像素字体（Fusion Pixel，OFL 协议）、夜景星空与像素月亮/山丘/树木背景。两个页面共用 `theme.css` 与 `common.js`，页面自身只保留各自的布局和业务逻辑。
+
+后端按职责分层：`core`（JSON、文件、日志）、`config`（配置）、`store`（任务模型与数据）、`job`（定时任务）、`push`（企微）、`web`（HTTP 与静态资源）。
+
 ## 1. 环境要求
 
 - JDK 8 或更新版本，需要 `java`、`javac`、`jar`；
@@ -199,7 +203,7 @@ java -jar build/ReminderBox.jar --no-browser
 
 ### 静态页面
 
-`/`、`/index.html`、`/style.css`、`/app.js`、`/icon.svg`、`/tasks`、`/tasks.html`、`/tasks.js`、`/tasks.css`，均带 `Cache-Control: no-store`。
+`/`、`/index.html`、`/theme.css`、`/style.css`、`/common.js`、`/app.js`、`/icon.svg`、`/bg.svg`、`/fonts/*.woff2`、`/tasks`、`/tasks.html`、`/tasks.js`、`/tasks.css`，均带 `Cache-Control: no-store`。
 
 ## 7. 推送逻辑
 
@@ -233,23 +237,36 @@ java -jar build/ReminderBox.jar --no-browser
 ```text
 v0.1-java/
 ├── src/main/java/com/reminderbox/
-│   ├── Main.java        # 启动入口
-│   ├── Config.java      # 配置与路径
-│   ├── Store.java       # 提醒、任务、去重数据
-│   ├── HttpApi.java     # 静态页面与 API
-│   ├── Scheduler.java   # 到期、每日提醒、周汇总
-│   ├── WeCom.java       # 企微推送
-│   ├── Json.java        # JSON 解析与序列化
-│   ├── JsonFile.java    # JSON 文件读写
-│   ├── Io.java          # Java 8 流工具
-│   └── Log.java         # 日志与轮转
+│   ├── Main.java                  # 启动入口
+│   ├── core/                      # 基础设施
+│   │   ├── Json.java              # JSON 解析与序列化
+│   │   ├── JsonFile.java          # JSON 文件读写
+│   │   ├── Io.java                # Java 8 流工具
+│   │   └── Log.java               # 日志与轮转
+│   ├── config/Config.java         # 配置与路径
+│   ├── store/                     # 数据层
+│   │   ├── Task.java              # 不可变任务模型
+│   │   ├── Feedback.java          # 测试反馈
+│   │   ├── TaskJson.java          # 任务 JSON 编解码与校验
+│   │   └── Store.java             # 提醒、任务、去重数据
+│   ├── job/Scheduler.java         # 到期、每日提醒、周汇总
+│   ├── push/WeCom.java            # 企微推送
+│   └── web/
+│       ├── HttpApi.java           # 路由与 API
+│       └── StaticAssets.java      # 静态资源白名单
 ├── web/
-│   ├── index.html/app.js/style.css/icon.svg  # 提醒页
-│   └── tasks.html/tasks.js/tasks.css         # 周任务页
+│   ├── theme.css                  # 两页共用的泰拉瑞亚主题
+│   ├── common.js                  # 两页共用：存储、Toast、图片、看大图
+│   ├── bg.svg / icon.svg          # 像素夜景与金铃图标
+│   ├── fonts/                     # Fusion Pixel 像素字体（OFL）
+│   ├── index.html/style.css/app.js   # 提醒页
+│   └── tasks.html/tasks.css/tasks.js # 周任务页
 ├── build.bat / build.sh
 ├── start.bat / start.sh
 └── README.md
 ```
+
+`web/fonts/` 内的 Fusion Pixel 像素字体遵循 SIL Open Font License 1.1，许可证随字体一起放在 `web/fonts/OFL.txt`。
 
 ## 9. 与 v0.0-python 的关系
 
