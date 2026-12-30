@@ -1,15 +1,12 @@
 ﻿# ============================================================
-# 一键迁移（Windows）：把 v0.0-python 的配置与数据搬到 v0.1-java
+# 一键迁移（Windows）：把旧版（v0.0-python 或上一版 Java）的配置与数据
+# 搬到当前 v0.1-java 目录
 # ------------------------------------------------------------
 # 由 migrate.bat 调用，也可以直接运行：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\migrate.ps1
 #
-# 做的事情：
-#   1. 备份旧版 config.json / data，以及新版将要被覆盖的文件
-#   2. 用旧版 config.json 覆盖（端口、Webhook、提醒时间都沿用）
-#   3. 复制 data\store.json、sent.json、tasks.json（已存在的默认跳过）
-#   4. 检查端口占用，提示浏览器数据为何能直接沿用
-#   5. 可选：迁移完直接启动新版
+# 没给 --from 时：先找 ..\v0.0-python，再在同级目录里找唯一的旧版目录；
+# 也可以把旧版文件夹直接拖到 migrate.bat 上。
 # ============================================================
 $ErrorActionPreference = 'Stop'
 
@@ -21,12 +18,14 @@ Set-Location -LiteralPath $root
 
 function Show-Usage {
   Write-Host ""
-  Write-Host "用法：migrate.bat [选项]"
+  Write-Host "用法：migrate.bat [旧版目录] [选项]"
   Write-Host ""
-  Write-Host "  --from DIR     指定旧版目录，默认 ..\v0.0-python"
+  Write-Host "  --from DIR     指定旧版目录；不给时先找 ..\v0.0-python，再自动找同级旧版目录"
   Write-Host "  --overwrite    新版已有同名数据文件时也覆盖（默认跳过）"
   Write-Host "  --start        迁移完成后直接启动新版"
   Write-Host "  --help         显示这段说明"
+  Write-Host ""
+  Write-Host "也可以直接把旧版文件夹拖到 migrate.bat 上，等价于 --from。"
 }
 
 function Fail([string]$message) {
@@ -36,17 +35,20 @@ function Fail([string]$message) {
 
 # ---------- 参数 ----------
 $From = '..\v0.0-python'
+$FromGiven = $false
 $Overwrite = $false
 $StartIt = $false
 
 $i = 0
 while ($i -lt $args.Count) {
-  $a = ([string]$args[$i]).ToLowerInvariant()
+  $raw = [string]$args[$i]
+  $a = $raw.ToLowerInvariant()
   if ($a -eq '--from' -or $a -eq '-from') {
     if ($i + 1 -ge $args.Count) {
       Fail '--from 后面要跟旧版目录'
     }
     $From = [string]$args[$i + 1]
+    $FromGiven = $true
     $i += 2
   } elseif ($a -eq '--overwrite' -or $a -eq '-overwrite') {
     $Overwrite = $true
@@ -58,9 +60,46 @@ while ($i -lt $args.Count) {
     Show-Usage
     exit 0
   } else {
-    Write-Host "[ERROR] 未知参数：$a" -ForegroundColor Red
-    Show-Usage
-    exit 1
+    if (Test-Path -LiteralPath $raw -PathType Container) {
+      $From = $raw
+      $FromGiven = $true
+      $i += 1
+    } else {
+      Write-Host "[ERROR] 未知参数：$raw" -ForegroundColor Red
+      Show-Usage
+      exit 1
+    }
+  }
+}
+
+# ---------- 自动识别旧版目录 ----------
+if (-not $FromGiven) {
+  $parent = Split-Path -Parent $root
+  $def = $null
+  if ($parent) { $def = Join-Path $parent 'v0.0-python' }
+
+  if ($def -and ((Test-Path -LiteralPath (Join-Path $def 'config.json')) -or (Test-Path -LiteralPath (Join-Path $def 'data')))) {
+    $From = $def
+  } else {
+    $cands = @()
+    if ($parent) {
+      $cands = @(Get-ChildItem -LiteralPath $parent -ErrorAction SilentlyContinue | Where-Object {
+        $_.PSIsContainer -and
+        ($_.FullName.TrimEnd('\') -ine $root.TrimEnd('\')) -and
+        ((Test-Path -LiteralPath (Join-Path $_.FullName 'config.json')) -or (Test-Path -LiteralPath (Join-Path $_.FullName 'data')))
+      } | ForEach-Object { $_.FullName })
+    }
+
+    if ($cands.Count -eq 1) {
+      $From = $cands[0]
+      Write-Host "自动识别到旧版目录：$From"
+    } elseif ($cands.Count -gt 1) {
+      Write-Host "检测到多个可能的旧版目录：" -ForegroundColor Yellow
+      foreach ($c in $cands) { Write-Host "  $c" }
+      Fail "请用 --from 指定要迁移的目录"
+    } else {
+      Fail "没有找到旧版目录（默认 ..\v0.0-python 不存在）。`n        可以把旧版文件夹直接拖到 migrate.bat 上，或用 --from 指定`n        如果旧版就是当前目录，直接运行 start.bat 即可，不需要迁移"
+    }
   }
 }
 
@@ -69,11 +108,11 @@ $srcPath = $null
 try {
   $srcPath = (Resolve-Path -LiteralPath $From -ErrorAction Stop).Path
 } catch {
-  Fail "找不到旧版目录：$From`n        用 --from 指定，例如 migrate.bat --from ..\v0.0-python"
+  Fail "找不到旧版目录：$From`n        用 --from 指定，或把旧版文件夹拖到 migrate.bat 上"
 }
 
 if ($srcPath.TrimEnd('\') -ieq $root.TrimEnd('\')) {
-  Fail '旧版目录不能是当前目录'
+  Fail '旧版目录就是当前目录：数据已经在用，直接运行 start.bat 即可，不需要迁移。'
 }
 
 $oldCfg = Join-Path $srcPath 'config.json'

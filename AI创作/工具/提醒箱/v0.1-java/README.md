@@ -310,6 +310,8 @@ migrate.bat --from D:\提醒箱\v0.0-python --overwrite
 
 `--from` 可以指定任意旧版目录；旧版既没有 `config.json` 也没有 `data/` 时脚本会直接报错，避免误覆盖。Windows 下 `--from` / `-From`、`--overwrite` / `-Overwrite`、`--start` / `-Start` 都可用。
 
+旧版不一定是 v0.0-python：如果用的是上一版 Java，把那个文件夹直接拖到 `migrate.bat`（或 `migrate.sh`）上即可；放在当前目录同级时脚本也会自动识别，同级有多个候选时会提示用 `--from` 指定。旧版目录就是当前目录时，说明数据已经在用，直接启动即可，不需要迁移。
+
 ## 10. 限制
 
 - 交付物是可执行 JAR，运行机器需要 JDK/JRE 8+；

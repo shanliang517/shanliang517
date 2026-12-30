@@ -18,17 +18,20 @@ CDPATH= cd -- "$(dirname -- "$0")"
 ROOT="$(pwd -P)"
 
 SRC="../v0.0-python"
+FROM_GIVEN=0
 DO_START=0
 OVERWRITE=0
 
 usage() {
   cat <<'EOF'
-用法：./migrate.sh [选项]
+用法：./migrate.sh [旧版目录] [选项]
 
-  --from DIR     指定旧版目录，默认 ../v0.0-python
+  --from DIR     指定旧版目录；不给时先找 ../v0.0-python，再自动找同级的旧版目录
   --overwrite    新版已有同名数据文件时也覆盖（默认跳过）
   --start        迁移完成后直接启动新版
   -h, --help     显示这段说明
+
+也可以直接把旧版文件夹拖到 migrate.sh 上，等价于 --from。
 EOF
 }
 
@@ -40,18 +43,61 @@ while [ $# -gt 0 ]; do
         exit 1
       fi
       SRC="$2"
+      FROM_GIVEN=1
       shift 2
       ;;
     --overwrite) OVERWRITE=1; shift ;;
     --start) DO_START=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *)
-      echo "[ERROR] 未知参数：$1" >&2
-      usage >&2
-      exit 1
+      if [ -d "$1" ]; then
+        SRC="$1"
+        FROM_GIVEN=1
+        shift
+      else
+        echo "[ERROR] 未知参数：$1" >&2
+        usage >&2
+        exit 1
+      fi
       ;;
   esac
 done
+
+# 没指定旧版目录时：先试 ../v0.0-python，再在同级目录里找唯一候选
+if [ "$FROM_GIVEN" -eq 0 ]; then
+  if [ -f "$ROOT/../v0.0-python/config.json" ] || [ -d "$ROOT/../v0.0-python/data" ]; then
+    SRC="../v0.0-python"
+  else
+    CAND_COUNT=0
+    CAND_LIST=""
+    for dir in "$ROOT"/../*/; do
+      [ -d "$dir" ] || continue
+      cand="$(cd "$dir" && pwd -P)"
+      if [ "$cand" = "$ROOT" ]; then
+        continue
+      fi
+      if [ -f "$cand/config.json" ] || [ -d "$cand/data" ]; then
+        CAND_COUNT=$((CAND_COUNT + 1))
+        CAND_LIST="$CAND_LIST$cand
+"
+      fi
+    done
+    if [ "$CAND_COUNT" -eq 1 ]; then
+      SRC="$(printf '%s' "$CAND_LIST" | sed -n '1p')"
+      echo "自动识别到旧版目录：$SRC"
+    elif [ "$CAND_COUNT" -gt 1 ]; then
+      echo "检测到多个可能的旧版目录：" >&2
+      printf '%s' "$CAND_LIST" | sed 's/^/  /' >&2
+      echo "[ERROR] 请用 --from 指定要迁移的目录" >&2
+      exit 1
+    else
+      echo "[ERROR] 没有找到旧版目录（默认 ../v0.0-python 不存在）。" >&2
+      echo "        可以把旧版文件夹直接拖到 migrate.sh 上，或用 --from 指定" >&2
+      echo "        如果旧版就是当前目录，直接 ./start.sh 启动即可，不需要迁移" >&2
+      exit 1
+    fi
+  fi
+fi
 
 case "$SRC" in
   /*) SRC_ABS="$SRC" ;;
@@ -67,7 +113,7 @@ fi
 SRC_ABS="$(cd "$SRC_ABS" && pwd -P)"
 
 if [ "$SRC_ABS" = "$ROOT" ]; then
-  echo "[ERROR] 旧版目录不能是当前目录" >&2
+  echo "[ERROR] 旧版目录就是当前目录：数据已经在用，直接 ./start.sh 启动即可，不需要迁移。" >&2
   exit 1
 fi
 
