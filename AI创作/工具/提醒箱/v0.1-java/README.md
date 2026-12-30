@@ -9,7 +9,12 @@
 
 后端只使用 JDK 标准库和 `com.sun.net.httpserver`，不使用 Spring、Maven 或第三方依赖。页面资源打包在 JAR 内，运行不依赖外置 `web/` 目录。
 
-界面参考泰拉瑞亚 Wiki：顶部深色导航条、日光像素横幅（太阳、云朵、山峦）、暖棕木纹面板、白色正文、浅蓝链接与左侧导航栏，像素字体使用 Fusion Pixel（OFL 协议）。两个页面共用 `theme.css` 与 `common.js`，页面自身只保留各自的布局和业务逻辑。
+界面参考泰拉瑞亚 Wiki，提供两套外观，右上角「地表 / 地下」切换，选择保存在本机：
+
+- **地表世界（亮版，默认）**：柔焦日光森林横幅（光斑、树影、草地），深藏青半透明面板，草绿主按钮；
+- **地下世界（暗版）**：发光水晶与菌光洞穴横幅，冷灰蓝石壁面板，青色主按钮。
+
+两页共用 `theme.css` 与 `common.js`，主题只切换 `html[data-theme]` 上的 CSS 变量；页面自身只保留各自的布局和业务逻辑。正文使用系统中文字体，背景与横幅用 SVG 渐变和高斯模糊做柔焦，不使用像素字体或像素块。
 
 后端按职责分层：`core`（JSON、文件、日志）、`config`（配置）、`store`（任务模型与数据）、`job`（定时任务）、`push`（企微）、`web`（HTTP 与静态资源）。
 
@@ -203,7 +208,7 @@ java -jar build/ReminderBox.jar --no-browser
 
 ### 静态页面
 
-`/`、`/index.html`、`/theme.css`、`/style.css`、`/common.js`、`/app.js`、`/icon.svg`、`/bg.svg`、`/fonts/*.woff2`、`/tasks`、`/tasks.html`、`/tasks.js`、`/tasks.css`，均带 `Cache-Control: no-store`。
+`/`、`/index.html`、`/theme.css`、`/style.css`、`/common.js`、`/app.js`、`/icon.svg`、`/bg.svg`、`/bg-cave.svg`、`/tasks`、`/tasks.html`、`/tasks.js`、`/tasks.css`，均带 `Cache-Control: no-store`。
 
 ## 7. 推送逻辑
 
@@ -257,8 +262,8 @@ v0.1-java/
 ├── web/
 │   ├── theme.css                  # 两页共用的泰拉瑞亚主题
 │   ├── common.js                  # 两页共用：存储、Toast、图片、看大图
-│   ├── bg.svg / icon.svg          # 像素夜景与金铃图标
-│   ├── fonts/                     # Fusion Pixel 像素字体（OFL）
+│   ├── bg.svg / bg-cave.svg        # 地表与地下横幅（柔焦场景）
+│   ├── icon.svg                    # 金铃图标
 │   ├── index.html/style.css/app.js   # 提醒页
 │   └── tasks.html/tasks.css/tasks.js # 周任务页
 ├── build.bat / build.sh
@@ -266,7 +271,7 @@ v0.1-java/
 └── README.md
 ```
 
-`web/fonts/` 内的 Fusion Pixel 像素字体遵循 SIL Open Font License 1.1，许可证随字体一起放在 `web/fonts/OFL.txt`。
+横幅与图标都是手写的 SVG：用渐变叠加高斯模糊做浅景深，没有位图素材，也不再依赖外部字体。
 
 ## 9. 与 v0.0-python 的关系
 

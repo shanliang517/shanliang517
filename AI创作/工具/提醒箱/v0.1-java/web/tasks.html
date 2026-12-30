@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>周任务 · 提醒箱</title>
+<script>
+  // 首屏前应用主题，避免地下世界主题闪一下亮色
+  try {
+    if (localStorage.getItem('reminder-box:theme') === 'underground') {
+      document.documentElement.dataset.theme = 'underground';
+    }
+  } catch (e) {}
+</script>
 <!-- 网站图标与提醒页保持一致 -->
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <!-- theme.css 两页共用，再叠加 style.css 与 tasks.css 的页面布局 -->
@@ -24,12 +32,16 @@
     <nav class="topnav">
       <a href="/">提醒</a>
       <a class="on" href="/tasks">周任务</a>
+      <span class="theme-switch" role="group" aria-label="外观">
+        <button type="button" data-theme-btn="surface" title="地表世界（亮版）">地表</button>
+        <button type="button" data-theme-btn="underground" title="地下世界（暗版）">地下</button>
+      </span>
       <button class="bell" id="copyBtn" title="把当前周的任务复制成纯文本">📋 复制周总结</button>
     </nav>
   </div>
 </header>
 
-<!-- ========== 日光像素横幅 ========== -->
+<!-- ========== 柔焦日光横幅 ========== -->
 <div class="banner">
   <div class="hero">
     <h1>周任务</h1>

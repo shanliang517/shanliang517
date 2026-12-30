@@ -246,6 +246,47 @@ window.RB = (() => {
   /** <input type="datetime-local"> 的值 → 时间戳；空值返回 null。 */
   const fromInputValue = (value) => (value ? new Date(value).getTime() : null);
 
+  /* ============================================================
+     6. 外观：地表世界（亮版）/ 地下世界（暗版）
+     ------------------------------------------------------------
+     - 主题只改 html[data-theme]，颜色由 theme.css 的变量切换；
+     - 选择保存在 localStorage，两个页面共用；
+     - 页面 <head> 里还有一段内联脚本提前应用主题，避免刷新时闪白。
+     ============================================================ */
+
+  const THEME_KEY = 'reminder-box:theme';
+
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    document.querySelectorAll('[data-theme-btn]').forEach((button) => {
+      button.classList.toggle('on', button.dataset.themeBtn === theme);
+    });
+  }
+
+  function initTheme() {
+    let theme = 'surface';
+    try {
+      theme = localStorage.getItem(THEME_KEY) === 'underground' ? 'underground' : 'surface';
+    } catch {
+      // 隐私模式读不到 localStorage 时使用默认的地表主题
+    }
+    applyTheme(theme);
+
+    document.querySelectorAll('[data-theme-btn]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const next = button.dataset.themeBtn === 'underground' ? 'underground' : 'surface';
+        applyTheme(next);
+        try {
+          localStorage.setItem(THEME_KEY, next);
+        } catch {
+          // 存不了就只在当前页面生效
+        }
+      });
+    });
+  }
+
+  initTheme();
+
   return {
     $,
     pad,

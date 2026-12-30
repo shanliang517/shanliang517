@@ -8,16 +8,40 @@
 /* ---------- 1. 状态配色 ---------- */
 
 :root {
-  --st-todo: #e8c35c;          /* 待完成 */
-  --st-todo-soft: #3a2f16;
+  --st-todo: #e9c766;          /* 待完成 */
+  --st-todo-soft: rgba(233, 199, 102, .13);
+  --st-todo-line: rgba(233, 199, 102, .4);
   --st-pending: #8fc7ec;       /* 待开发测试 */
-  --st-pending-soft: #22333f;
-  --st-tested: #9ad46f;        /* 已提测 */
-  --st-tested-soft: #22351c;
-  --st-feedback: #f0a95c;      /* 反馈解决中 */
-  --st-feedback-soft: #3c2a17;
-  --st-archived: #b7a894;      /* 已归档 */
-  --st-archived-soft: #33281f;
+  --st-pending-soft: rgba(143, 199, 236, .13);
+  --st-pending-line: rgba(143, 199, 236, .4);
+  --st-tested: #96d886;        /* 已提测 */
+  --st-tested-soft: rgba(150, 216, 134, .13);
+  --st-tested-line: rgba(150, 216, 134, .4);
+  --st-feedback: #f0b06a;      /* 反馈解决中 */
+  --st-feedback-soft: rgba(240, 176, 106, .13);
+  --st-feedback-line: rgba(240, 176, 106, .4);
+  --st-archived: #a9bdc6;      /* 已归档 */
+  --st-archived-soft: rgba(169, 189, 198, .1);
+  --st-archived-line: rgba(169, 189, 198, .3);
+}
+
+/* 地下世界：状态标签改用冷色 */
+html[data-theme="underground"] {
+  --st-todo: #b9e3ef;
+  --st-todo-soft: rgba(185, 227, 239, .12);
+  --st-todo-line: rgba(185, 227, 239, .34);
+  --st-pending: #8fc7ec;
+  --st-pending-soft: rgba(143, 199, 236, .12);
+  --st-pending-line: rgba(143, 199, 236, .34);
+  --st-tested: #8fd4b0;
+  --st-tested-soft: rgba(143, 212, 176, .12);
+  --st-tested-line: rgba(143, 212, 176, .34);
+  --st-feedback: #f0c07a;
+  --st-feedback-soft: rgba(240, 192, 122, .12);
+  --st-feedback-line: rgba(240, 192, 122, .34);
+  --st-archived: #9db3b8;
+  --st-archived-soft: rgba(157, 179, 184, .1);
+  --st-archived-line: rgba(157, 179, 184, .28);
 }
 
 /* ---------- 2. 顶部表单 ---------- */
@@ -34,7 +58,14 @@
 }
 #taskTime:focus { color: var(--ink); }
 
-.tested { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12.5px; color: var(--muted); }
+.tested {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--muted);
+}
 
 .crow.align-top { align-items: flex-start; }
 .crow.align-top .lbl { padding-top: 8px; }
@@ -43,14 +74,14 @@
 #linkSel {
   flex: 1 1 240px;
   min-width: 0;
+  padding: 6px 8px;
   font-size: 13px;
-  padding: 6px;
 }
-#linkSel option { padding: 2px 4px; }
-/* 已选中的旧任务用草绿底，替代浏览器默认的蓝色高亮 */
+#linkSel option { padding: 3px 5px; }
+/* 已选中的旧任务用主色底，替代浏览器默认的蓝色高亮 */
 #linkSel option:checked {
-  background: linear-gradient(#a6d977, #74b04c);
-  color: #10230a;
+  background: linear-gradient(180deg, var(--primary-a), var(--primary-b));
+  color: var(--primary-ink);
 }
 
 /* ---------- 3. 周切换与统计 ---------- */
@@ -60,31 +91,32 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 /* 统计放在左侧栏里，两列紧凑排列 */
 .side .stats {
   margin: 0;
-  padding: 8px;
+  padding: 10px;
   grid-template-columns: 1fr 1fr;
-  gap: 6px 8px;
+  gap: 8px 10px;
 }
 
 .side .stat {
   padding: 0;
   background: transparent;
   border: 0;
-  box-shadow: none;
   border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .side .stat b {
   display: block;
   font-size: 20px;
-  font-weight: 400;
+  font-weight: 600;
   line-height: 1.2;
   color: var(--gold-bright);
-  text-shadow: 0 1px 0 #000;
 }
 .side .stat span {
   display: block;
@@ -99,17 +131,14 @@
   gap: 8px;
 }
 
-/* 若统计出现在主区域，仍按物品栏格子显示 */
-.content .stat {
-  padding: 9px 12px;
-}
+/* 统计出现在主区域时仍是一块玻璃面板 */
+.content .stat { padding: 10px 13px; }
 .content .stat b {
   display: block;
   font-size: 22px;
-  font-weight: 400;
+  font-weight: 600;
   line-height: 1.3;
   color: var(--gold-bright);
-  text-shadow: 0 1px 0 #000;
 }
 .content .stat span {
   display: block;
@@ -122,33 +151,31 @@
 
 /* ---------- 4. 任务卡片 ---------- */
 
-.group + .group { margin-top: 16px; }
+.group + .group { margin-top: 18px; }
 
 .group-title {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 7px;
+  gap: 7px;
+  margin: 0 0 8px;
   padding-left: 2px;
   font-size: 12.5px;
-  font-weight: 400;
-  letter-spacing: .08em;
-  color: #fff;
-  text-shadow: 0 1px 2px #000;
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: var(--ink);
 }
 
 .task {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
-  padding: 11px 12px;
+  padding: 12px 14px;
   align-items: start;
-  border-left-width: 4px;
-  border-left-color: var(--st-archived);
-  transition: filter .12s, border-color .12s;
+  border-left: 3px solid var(--st-archived);
+  transition: border-color .16s, filter .16s;
 }
-.task + .task { margin-top: 8px; }
-.task:hover { filter: brightness(1.08); }
+.task + .task { margin-top: 9px; }
+.task:hover { filter: brightness(1.07); }
 
 /* 左侧色条按状态区分 */
 .task.st-todo { border-left-color: var(--st-todo); }
@@ -156,44 +183,44 @@
 .task.st-tested { border-left-color: var(--st-tested); }
 .task.st-feedback { border-left-color: var(--st-feedback); }
 .task.st-archived { border-left-color: var(--st-archived); }
-.task.st-archived .task-text { color: #e3d6c2; }
+.task.st-archived .task-text { color: var(--muted); }
 
 .task-main { min-width: 0; }
 
 .task-head { display: flex; align-items: flex-start; gap: 7px; flex-wrap: wrap; }
 
 .task-text {
+  flex: 1 1 200px;
   margin: 0;
   font-size: 14px;
   line-height: 1.75;
   white-space: pre-wrap;
   word-break: break-word;
-  flex: 1 1 200px;
 }
 .task-text .ph { color: var(--muted); font-style: italic; }
 
 /* 状态标签：和左侧色条同色 */
 .st-badge {
   flex: none;
-  border: 1px solid currentColor;
-  padding: 0 7px;
-  font-size: 11.5px;
+  padding: 1px 9px;
+  border: 1px solid var(--st-archived-line);
+  border-radius: var(--radius-pill);
   background: var(--st-archived-soft);
+  font-size: 11.5px;
   color: var(--st-archived);
   white-space: nowrap;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .45);
 }
-.st-badge.st-todo { background: var(--st-todo-soft); color: var(--st-todo); }
-.st-badge.st-pending_test { background: var(--st-pending-soft); color: var(--st-pending); }
-.st-badge.st-tested { background: var(--st-tested-soft); color: var(--st-tested); }
-.st-badge.st-feedback { background: var(--st-feedback-soft); color: var(--st-feedback); }
+.st-badge.st-todo { background: var(--st-todo-soft); border-color: var(--st-todo-line); color: var(--st-todo); }
+.st-badge.st-pending_test { background: var(--st-pending-soft); border-color: var(--st-pending-line); color: var(--st-pending); }
+.st-badge.st-tested { background: var(--st-tested-soft); border-color: var(--st-tested-line); color: var(--st-tested); }
+.st-badge.st-feedback { background: var(--st-feedback-soft); border-color: var(--st-feedback-line); color: var(--st-feedback); }
 
 .task-meta {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin-top: 5px;
+  margin-top: 6px;
   font-size: 12px;
   color: var(--muted);
 }
@@ -207,12 +234,12 @@
 .links a { color: var(--accent); }
 
 /* 反馈列表 */
-.feedbacks { margin-top: 9px; display: flex; flex-direction: column; gap: 6px; }
+.feedbacks { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
 .fb {
-  background: var(--panel-2);
-  border: 2px solid #1a110c;
-  box-shadow: inset 0 0 0 1px var(--line);
-  padding: 7px 10px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .035);
 }
 .fb p {
   margin: 0;
@@ -220,7 +247,7 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
-.fb .fb-time { display: block; margin-top: 3px; font-size: 11.5px; color: var(--muted); }
+.fb .fb-time { display: block; margin-top: 3px; font-size: 11.5px; color: var(--dim); }
 
 /* 右侧操作按钮 */
 .task-acts {
@@ -230,11 +257,11 @@
   gap: 6px;
   flex: none;
 }
-.task-acts .archived-hint { font-size: 11.5px; color: var(--muted); letter-spacing: .06em; }
+.task-acts .archived-hint { font-size: 11.5px; color: var(--dim); letter-spacing: .02em; }
 
 /* ---------- 5. 积分 ---------- */
 
-.points { margin-top: 8px; }
+.points { margin-top: 9px; }
 .points-row {
   display: flex;
   align-items: center;
@@ -247,37 +274,35 @@
 .points-row input {
   width: 78px;
   font-size: 12px;
-  padding: 3px 7px;
+  padding: 3px 8px;
 }
 .points-left b {
   color: var(--gold-bright);
-  font-weight: 400;
-  text-shadow: 0 1px 0 #000;
+  font-weight: 600;
 }
-.points.ro { font-size: 12px; color: var(--muted); letter-spacing: .02em; }
+.points.ro { font-size: 12px; color: var(--muted); letter-spacing: .01em; }
 
 /* 所选周的积分合计 */
 .points-sum {
-  margin: 0 0 9px;
+  margin: 0 0 10px;
   font-size: 12.5px;
   color: var(--gold-bright);
-  text-shadow: 0 1px 0 #000;
 }
 
 /* ---------- 6. 反馈与编辑弹层 ---------- */
 
-#fbTaskText { margin: 0 0 8px; word-break: break-word; color: var(--muted); font-size: 12.5px; }
+#fbTaskText { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); word-break: break-word; }
 
 #fbText {
   width: 100%;
-  min-height: 96px;
+  min-height: 100px;
   resize: vertical;
   padding: 10px 12px;
 }
 
 #edNote {
   width: 100%;
-  min-height: 80px;
+  min-height: 84px;
   resize: vertical;
   padding: 10px 12px;
 }

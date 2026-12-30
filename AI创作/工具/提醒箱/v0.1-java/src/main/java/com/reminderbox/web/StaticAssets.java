@@ -29,10 +29,7 @@ public final class StaticAssets {
         add("/app.js", "web/app.js", "text/javascript; charset=utf-8");
         add("/icon.svg", "web/icon.svg", "image/svg+xml");
         add("/bg.svg", "web/bg.svg", "image/svg+xml");
-        add("/fonts/fusion-pixel-12px-latin.woff2",
-                "web/fonts/fusion-pixel-12px-latin.woff2", "font/woff2");
-        add("/fonts/fusion-pixel-12px-extra.woff2",
-                "web/fonts/fusion-pixel-12px-extra.woff2", "font/woff2");
+        add("/bg-cave.svg", "web/bg-cave.svg", "image/svg+xml");
 
         // 周任务页
         add("/tasks", "web/tasks.html", "text/html; charset=utf-8");

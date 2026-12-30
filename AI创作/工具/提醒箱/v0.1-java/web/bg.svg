@@ -1,96 +1,182 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 200" shape-rendering="crispEdges" preserveAspectRatio="xMidYMax slice">
+<!--
+  地表世界横幅：柔焦日光森林。
+  远山、树冠、草丛分层高斯模糊，树形有高矮疏密变化，不使用像素块。
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" preserveAspectRatio="xMidYMax slice">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#6fb2d8"/>
-      <stop offset="0.55" stop-color="#a9d8ec"/>
-      <stop offset="1" stop-color="#e2f2f7"/>
+      <stop offset="0" stop-color="#8fb8d1"/>
+      <stop offset="0.32" stop-color="#b7d6de"/>
+      <stop offset="0.55" stop-color="#d3e4dc"/>
+      <stop offset="0.76" stop-color="#c6dcc2"/>
+      <stop offset="1" stop-color="#a9c6a0"/>
     </linearGradient>
+
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fffdf2" stop-opacity="0.9"/>
+      <stop offset="0.4" stop-color="#fff1cb" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#fff1cb" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="hillFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9bb9a5"/>
+      <stop offset="1" stop-color="#7b9b87"/>
+    </linearGradient>
+
+    <linearGradient id="crownA" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7ea684"/>
+      <stop offset="0.55" stop-color="#557f61"/>
+      <stop offset="1" stop-color="#31543e"/>
+    </linearGradient>
+    <linearGradient id="crownB" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6d9474"/>
+      <stop offset="0.5" stop-color="#456c52"/>
+      <stop offset="1" stop-color="#274534"/>
+    </linearGradient>
+    <linearGradient id="crownC" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8db491"/>
+      <stop offset="1" stop-color="#4f7a5d"/>
+    </linearGradient>
+
+    <linearGradient id="soil" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6d573d"/>
+      <stop offset="0.4" stop-color="#4c3c2a"/>
+      <stop offset="1" stop-color="#2c251c"/>
+    </linearGradient>
+
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c2e492"/>
+      <stop offset="0.45" stop-color="#91c070"/>
+      <stop offset="1" stop-color="#54834a"/>
+    </linearGradient>
+
+    <radialGradient id="vignette" cx="0.5" cy="0.4" r="0.8">
+      <stop offset="0.52" stop-color="#0a141c" stop-opacity="0"/>
+      <stop offset="1" stop-color="#0a141c" stop-opacity="0.3"/>
+    </radialGradient>
+
+    <filter id="blurFar" x="-14%" y="-40%" width="128%" height="190%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <filter id="blurMid" x="-18%" y="-40%" width="136%" height="190%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <filter id="blurNear" x="-18%" y="-40%" width="136%" height="190%">
+      <feGaussianBlur stdDeviation="5.5"/>
+    </filter>
+    <filter id="blurSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.3"/>
+    </filter>
+    <filter id="blurGlow" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="30"/>
+    </filter>
+
+    <!-- 三种树形，避免一排相同的圆 -->
+    <g id="treeA">
+      <rect x="-4.5" y="-8" width="9" height="58" rx="4" fill="#34503c"/>
+      <ellipse cx="0" cy="-14" rx="31" ry="23" fill="url(#crownA)"/>
+      <ellipse cx="-19" cy="0" rx="20" ry="15" fill="url(#crownA)"/>
+      <ellipse cx="20" cy="-1" rx="22" ry="16" fill="url(#crownA)"/>
+      <ellipse cx="2" cy="-30" rx="16" ry="12" fill="url(#crownC)" opacity="0.7"/>
+    </g>
+
+    <g id="treeB">
+      <rect x="-4" y="-4" width="8" height="62" rx="4" fill="#2f4b38"/>
+      <ellipse cx="0" cy="-30" rx="22" ry="26" fill="url(#crownB)"/>
+      <ellipse cx="-13" cy="-10" rx="16" ry="14" fill="url(#crownB)"/>
+      <ellipse cx="14" cy="-8" rx="18" ry="15" fill="url(#crownB)"/>
+      <ellipse cx="5" cy="-48" rx="12" ry="10" fill="url(#crownB)" opacity="0.8"/>
+    </g>
+
+    <g id="treeC">
+      <rect x="-5" y="-6" width="10" height="56" rx="4" fill="#365341"/>
+      <ellipse cx="-10" cy="-8" rx="22" ry="18" fill="url(#crownA)"/>
+      <ellipse cx="12" cy="-12" rx="24" ry="19" fill="url(#crownA)"/>
+      <ellipse cx="2" cy="-26" rx="20" ry="16" fill="url(#crownC)" opacity="0.75"/>
+    </g>
   </defs>
-  <rect width="480" height="200" fill="url(#sky)"/>
 
-  <!-- 像素太阳 -->
-  <g fill="#ffe9a3" transform="translate(0, 24)">
-    <rect x="48" y="26" width="22" height="4"/>
-    <rect x="42" y="30" width="34" height="4"/>
-    <rect x="38" y="34" width="42" height="14"/>
-    <rect x="42" y="48" width="34" height="4"/>
-    <rect x="48" y="52" width="22" height="4"/>
-  </g>
-  <g fill="#fff6cf" opacity=".85" transform="translate(0, 24)">
-    <rect x="48" y="34" width="8" height="8"/>
-    <rect x="58" y="30" width="10" height="6"/>
-  </g>
+  <rect width="1200" height="260" fill="url(#sky)"/>
 
-  <!-- 云朵 -->
-  <g fill="#ffffff" opacity=".92" transform="translate(0, 22)">
-    <rect x="96" y="40" width="46" height="8"/>
-    <rect x="88" y="48" width="62" height="8"/>
-    <rect x="104" y="56" width="38" height="8"/>
+  <!-- 左上的逆光 -->
+  <ellipse cx="210" cy="0" rx="245" ry="145" fill="url(#sun)" filter="url(#blurGlow)"/>
 
-    <rect x="286" y="30" width="64" height="8"/>
-    <rect x="276" y="38" width="84" height="10"/>
-    <rect x="294" y="48" width="52" height="8"/>
-
-    <rect x="396" y="62" width="40" height="6"/>
-    <rect x="388" y="68" width="56" height="8"/>
-  </g>
-  <g fill="#dceff8" opacity=".8" transform="translate(0, 22)">
-    <rect x="96" y="48" width="46" height="4"/>
-    <rect x="286" y="42" width="64" height="4"/>
-    <rect x="396" y="70" width="40" height="4"/>
+  <!-- 远处虚焦的光斑 -->
+  <g fill="#ffffff" opacity="0.12" filter="url(#blurNear)">
+    <circle cx="126" cy="48" r="22"/>
+    <circle cx="182" cy="26" r="12"/>
+    <circle cx="70" cy="22" r="8"/>
+    <circle cx="926" cy="30" r="24"/>
+    <circle cx="992" cy="12" r="13"/>
   </g>
 
   <!-- 远山 -->
-  <path fill="#8ab97a" d="M0 128 L40 106 L72 120 L108 96 L148 118 L186 102 L228 122 L268 100 L310 120 L352 104 L396 124 L436 108 L480 122 L480 200 L0 200 Z"/>
-  <!-- 近山 -->
-  <path fill="#6fa05c" d="M0 148 L48 130 L92 146 L136 128 L184 148 L232 132 L280 150 L324 134 L372 152 L416 136 L456 150 L480 140 L480 200 L0 200 Z"/>
+  <path filter="url(#blurFar)" fill="url(#hillFar)" opacity="0.6"
+    d="M0 158 C 86 128 158 150 240 138 C 326 126 396 148 480 136 C 566 124 634 146 720 134
+       C 806 122 876 144 962 133 C 1048 122 1114 140 1200 132 L1200 260 L0 260 Z"/>
 
-  <!-- 树木与草地 -->
-  <rect x="0" y="170" width="480" height="30" fill="#5c8c48"/>
-  <g fill="#4a7a3e">
-    <rect x="10" y="166" width="22" height="5"/>
-    <rect x="70" y="168" width="30" height="4"/>
-    <rect x="140" y="165" width="26" height="6"/>
-    <rect x="212" y="168" width="34" height="4"/>
-    <rect x="292" y="166" width="24" height="5"/>
-    <rect x="356" y="169" width="30" height="4"/>
-    <rect x="430" y="165" width="28" height="6"/>
-  </g>
-  <g fill="#3f6b3a">
-    <rect x="56" y="150" width="6" height="34"/>
-    <rect x="44" y="138" width="30" height="16"/>
-    <rect x="38" y="146" width="42" height="10"/>
-    <rect x="48" y="130" width="24" height="10"/>
-
-    <rect x="200" y="152" width="6" height="34"/>
-    <rect x="188" y="140" width="30" height="16"/>
-    <rect x="182" y="148" width="42" height="10"/>
-    <rect x="192" y="132" width="24" height="10"/>
-
-    <rect x="404" y="146" width="6" height="38"/>
-    <rect x="392" y="132" width="30" height="18"/>
-    <rect x="386" y="142" width="42" height="10"/>
-    <rect x="396" y="124" width="24" height="10"/>
+  <!-- 远处的浅色树冠：只留一层柔光 -->
+  <g filter="url(#blurMid)" opacity="0.5">
+    <use href="#treeC" transform="translate(76 190) scale(1.7)"/>
+    <use href="#treeA" transform="translate(268 188) scale(1.6)"/>
+    <use href="#treeB" transform="translate(470 192) scale(1.75)"/>
+    <use href="#treeC" transform="translate(672 190) scale(1.65)"/>
+    <use href="#treeA" transform="translate(880 188) scale(1.7)"/>
+    <use href="#treeB" transform="translate(1084 191) scale(1.6)"/>
   </g>
 
-  <!-- 草丛 -->
-  <g fill="#7fae64">
-    <rect x="24" y="184" width="4" height="8"/>
-    <rect x="30" y="186" width="3" height="6"/>
-    <rect x="120" y="182" width="3" height="10"/>
-    <rect x="126" y="184" width="4" height="8"/>
-    <rect x="264" y="184" width="4" height="8"/>
-    <rect x="330" y="182" width="3" height="10"/>
-    <rect x="452" y="186" width="3" height="6"/>
+  <!-- 中景树林：高矮错落 -->
+  <g filter="url(#blurNear)" opacity="0.9">
+    <use href="#treeA" transform="translate(18 206) scale(2.15)"/>
+    <use href="#treeB" transform="translate(140 202) scale(2.45)"/>
+    <use href="#treeC" transform="translate(262 207) scale(1.95)"/>
+    <use href="#treeA" transform="translate(352 200) scale(2.6)"/>
+    <use href="#treeB" transform="translate(486 208) scale(2.0)"/>
+    <use href="#treeC" transform="translate(600 201) scale(2.5)"/>
+    <use href="#treeA" transform="translate(716 207) scale(2.05)"/>
+    <use href="#treeB" transform="translate(818 199) scale(2.55)"/>
+    <use href="#treeC" transform="translate(944 208) scale(1.95)"/>
+    <use href="#treeA" transform="translate(1052 201) scale(2.5)"/>
+    <use href="#treeB" transform="translate(1168 206) scale(2.1)"/>
   </g>
 
-  <!-- 空中飘浮的小岛 -->
-  <g transform="translate(0, 24)">
-    <rect x="330" y="72" width="34" height="8" fill="#6f9a5d"/>
-    <rect x="336" y="80" width="22" height="6" fill="#7a5a3c"/>
-    <rect x="342" y="86" width="10" height="4" fill="#6a4c31"/>
-    <rect x="340" y="64" width="4" height="8" fill="#5b4632"/>
-    <rect x="336" y="58" width="12" height="6" fill="#4f8a3f"/>
+  <!-- 树冠之间的暖光 -->
+  <g opacity="0.22" filter="url(#blurGlow)">
+    <ellipse cx="330" cy="176" rx="70" ry="40" fill="#ffe9b4"/>
+    <ellipse cx="828" cy="184" rx="60" ry="34" fill="#fff0c6"/>
   </g>
+
+  <!-- 树下雾气 -->
+  <ellipse cx="600" cy="214" rx="560" ry="28" fill="#87a68d" opacity="0.32" filter="url(#blurGlow)"/>
+
+  <!-- 地面：草皮 + 泥土 -->
+  <rect x="0" y="220" width="1200" height="40" fill="url(#soil)"/>
+  <path filter="url(#blurSoft)" fill="url(#grass)"
+    d="M0 214 C 52 207 98 218 150 212 C 202 206 246 218 302 212 C 356 206 404 218 464 210
+       C 524 203 574 216 634 211 C 694 205 744 217 804 210 C 864 203 914 216 974 210
+       C 1034 203 1084 216 1142 210 C 1172 207 1190 212 1200 209 L1200 234 L0 234 Z"/>
+  <path fill="#36542f" opacity="0.45" filter="url(#blurSoft)"
+    d="M0 234 C 62 228 112 238 172 232 C 242 226 302 237 372 231 C 442 225 502 236 572 230
+       C 642 224 702 235 772 229 C 842 223 902 235 972 229 C 1042 223 1102 234 1200 228
+       L1200 242 L0 242 Z"/>
+
+  <!-- 斜射的阳光 -->
+  <g opacity="0.15" filter="url(#blurGlow)">
+    <path d="M286 0 L360 0 L248 262 L146 262 Z" fill="#fffef0"/>
+    <path d="M430 0 L470 0 L382 262 L322 262 Z" fill="#fffef0"/>
+  </g>
+
+  <!-- 空气里的微尘 -->
+  <g fill="#fffdf0" filter="url(#blurSoft)">
+    <circle cx="148" cy="100" r="2.4" opacity="0.55"/>
+    <circle cx="330" cy="72" r="1.8" opacity="0.45"/>
+    <circle cx="520" cy="110" r="2.2" opacity="0.4"/>
+    <circle cx="688" cy="80" r="1.6" opacity="0.48"/>
+    <circle cx="862" cy="108" r="2.6" opacity="0.34"/>
+    <circle cx="1010" cy="68" r="1.8" opacity="0.42"/>
+    <circle cx="1128" cy="120" r="2.2" opacity="0.3"/>
+  </g>
+
+  <rect width="1200" height="260" fill="url(#vignette)"/>
 </svg>

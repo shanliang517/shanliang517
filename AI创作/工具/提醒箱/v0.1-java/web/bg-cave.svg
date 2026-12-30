@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  地下世界横幅：柔和洞穴与发光水晶。
+  岩壁只保留低对比的暗色块，统一高斯模糊；光晕用水晶的径向渐变叠出来。
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <linearGradient id="cave" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#050b10"/>
+      <stop offset="0.36" stop-color="#0a151c"/>
+      <stop offset="0.72" stop-color="#0d1a21"/>
+      <stop offset="1" stop-color="#070e13"/>
+    </linearGradient>
+
+    <radialGradient id="glowCyan" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#a9f2ff" stop-opacity="0.55"/>
+      <stop offset="0.35" stop-color="#4bb6cf" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#2f7c8c" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="glowViolet" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#cdaaff" stop-opacity="0.42"/>
+      <stop offset="0.5" stop-color="#8f6ac2" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#5a3f80" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="shaft" cx="0.5" cy="0" r="0.85">
+      <stop offset="0" stop-color="#cdf6ff" stop-opacity="0.16"/>
+      <stop offset="0.55" stop-color="#6fd3e8" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#6fd3e8" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="crystal" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0" stop-color="#e6fdff"/>
+      <stop offset="0.4" stop-color="#8ce4f4"/>
+      <stop offset="1" stop-color="#2b6d7e"/>
+    </linearGradient>
+
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#101d26"/>
+      <stop offset="0.5" stop-color="#0a141a"/>
+      <stop offset="1" stop-color="#050a0e"/>
+    </linearGradient>
+
+    <radialGradient id="vignette" cx="0.5" cy="0.44" r="0.82">
+      <stop offset="0.42" stop-color="#02070a" stop-opacity="0"/>
+      <stop offset="1" stop-color="#02070a" stop-opacity="0.5"/>
+    </radialGradient>
+
+    <filter id="blurWall" x="-14%" y="-40%" width="128%" height="190%">
+      <feGaussianBlur stdDeviation="4.5"/>
+    </filter>
+    <filter id="blurRock" x="-20%" y="-40%" width="140%" height="190%">
+      <feGaussianBlur stdDeviation="2.4"/>
+    </filter>
+    <filter id="blurNear" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="1.3"/>
+    </filter>
+    <filter id="blurGlow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+    <filter id="blurSoft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="1"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="260" fill="url(#cave)"/>
+
+  <!-- 顶部漏下的微光 -->
+  <ellipse cx="600" cy="-40" rx="430" ry="150" fill="url(#shaft)" filter="url(#blurGlow)"/>
+
+  <!-- 洞顶：低对比的岩石层 -->
+  <path filter="url(#blurWall)" fill="#0a1218" opacity="0.92"
+    d="M0 0 L0 56
+       C 70 72 122 76 182 67
+       C 242 58 282 46 342 53
+       C 402 60 442 80 502 75
+       C 562 70 602 52 662 50
+       C 722 48 762 70 822 72
+       C 882 74 922 52 982 50
+       C 1042 48 1092 66 1142 63
+       C 1172 61 1186 55 1200 53
+       L1200 0 Z"/>
+
+  <!-- 几根圆润的钟乳石：模糊到只剩轮廓 -->
+  <g filter="url(#blurRock)" fill="#060d12" opacity="0.88">
+    <path d="M86 62 C 96 78 102 96 104 116 C 108 96 116 76 126 62 Z"/>
+    <path d="M282 54 C 292 72 298 92 300 112 C 304 92 312 70 322 54 Z"/>
+    <path d="M524 76 C 532 88 536 100 538 112 C 541 100 546 86 554 76 Z"/>
+    <path d="M748 74 C 758 90 762 110 764 130 C 768 110 774 90 784 74 Z"/>
+    <path d="M968 52 C 976 66 980 82 982 98 C 985 82 990 64 998 52 Z"/>
+    <path d="M1128 60 C 1136 72 1140 86 1142 98 C 1145 86 1150 72 1158 60 Z"/>
+  </g>
+
+  <!-- 两侧洞壁 -->
+  <path filter="url(#blurWall)" fill="#060d12" opacity="0.95"
+    d="M0 0 L0 260 L46 260 C 34 218 42 176 60 142 C 74 114 66 60 34 0 Z"/>
+  <path filter="url(#blurWall)" fill="#060d12" opacity="0.95"
+    d="M1200 0 L1200 260 L1154 260 C 1166 216 1158 174 1140 140 C 1126 112 1134 58 1166 0 Z"/>
+
+  <!-- 洞中的薄雾 -->
+  <ellipse cx="600" cy="186" rx="520" ry="46" fill="#3c8b9c" opacity="0.12" filter="url(#blurGlow)"/>
+
+  <!-- 左侧水晶簇 -->
+  <ellipse cx="248" cy="152" rx="180" ry="112" fill="#2f7c8c" opacity="0.16" filter="url(#blurGlow)"/>
+  <ellipse cx="242" cy="170" rx="126" ry="74" fill="url(#glowCyan)" filter="url(#blurGlow)"/>
+  <g filter="url(#blurNear)">
+    <path d="M228 206 L240 128 L252 180 L262 206 Z" fill="url(#crystal)"/>
+    <path d="M254 206 L266 148 L276 186 L284 206 Z" fill="url(#crystal)" opacity="0.92"/>
+    <path d="M206 206 L216 160 L226 190 L234 206 Z" fill="url(#crystal)" opacity="0.8"/>
+    <path d="M278 206 L286 170 L294 194 L300 206 Z" fill="url(#crystal)" opacity="0.7"/>
+    <path d="M240 128 L247 172 L245 192 L240 168 Z" fill="#f0feff" opacity="0.7"/>
+  </g>
+
+  <!-- 右侧水晶簇 -->
+  <ellipse cx="946" cy="148" rx="192" ry="118" fill="#2f7c8c" opacity="0.16" filter="url(#blurGlow)"/>
+  <ellipse cx="940" cy="166" rx="136" ry="80" fill="url(#glowCyan)" filter="url(#blurGlow)"/>
+  <g filter="url(#blurNear)">
+    <path d="M926 206 L938 120 L950 176 L960 206 Z" fill="url(#crystal)"/>
+    <path d="M954 206 L966 142 L976 182 L984 206 Z" fill="url(#crystal)" opacity="0.9"/>
+    <path d="M902 206 L910 158 L920 188 L928 206 Z" fill="url(#crystal)" opacity="0.78"/>
+    <path d="M980 206 L988 166 L996 192 L1002 206 Z" fill="url(#crystal)" opacity="0.68"/>
+    <path d="M938 120 L945 168 L943 190 L938 164 Z" fill="#f0feff" opacity="0.66"/>
+  </g>
+
+  <!-- 一小丛发光菌，点一点紫光 -->
+  <g filter="url(#blurSoft)">
+    <ellipse cx="612" cy="200" rx="54" ry="30" fill="url(#glowViolet)"/>
+    <rect x="609" y="182" width="5" height="18" rx="2.5" fill="#6d5a8c"/>
+    <ellipse cx="612" cy="180" rx="16" ry="9" fill="#b892ff" opacity="0.85"/>
+    <ellipse cx="612" cy="177" rx="9" ry="4.5" fill="#eadcff" opacity="0.7"/>
+    <rect x="632" y="190" width="4" height="12" rx="2" fill="#5f4f7a"/>
+    <ellipse cx="634" cy="188" rx="11" ry="6" fill="#a987f0" opacity="0.7"/>
+  </g>
+
+  <!-- 地面与水光 -->
+  <rect x="0" y="212" width="1200" height="48" fill="url(#ground)"/>
+  <g filter="url(#blurSoft)">
+    <ellipse cx="600" cy="216" rx="450" ry="7" fill="#2f7c8c" opacity="0.22"/>
+    <path d="M160 226 C 268 220 386 230 504 224 C 622 218 740 228 858 223 C 958 219 1058 226 1118 222"
+      fill="none" stroke="#5bb4c8" stroke-width="1.4" opacity="0.24"/>
+    <path d="M320 244 C 438 238 556 248 674 242 C 792 236 908 246 1008 241"
+      fill="none" stroke="#3f8798" stroke-width="1.2" opacity="0.18"/>
+  </g>
+
+  <!-- 崖底暗影 -->
+  <path filter="url(#blurWall)" fill="#04090c" opacity="0.8"
+    d="M0 260 L0 240 C 74 232 126 246 196 238 C 266 230 316 244 392 236 C 468 228 518 242 596 235
+       C 674 228 726 242 802 235 C 878 228 928 242 1004 235 C 1080 228 1128 240 1200 234 L1200 260 Z"/>
+
+  <!-- 荧光尘埃 -->
+  <g fill="#aef2ff" filter="url(#blurSoft)">
+    <circle cx="176" cy="98" r="2.2" opacity="0.55"/>
+    <circle cx="348" cy="118" r="1.6" opacity="0.4"/>
+    <circle cx="516" cy="86" r="2" opacity="0.5"/>
+    <circle cx="664" cy="112" r="1.4" opacity="0.36"/>
+    <circle cx="814" cy="90" r="2.2" opacity="0.46"/>
+    <circle cx="1042" cy="120" r="1.6" opacity="0.38"/>
+    <circle cx="1106" cy="78" r="1.8" opacity="0.32"/>
+  </g>
+
+  <rect width="1200" height="260" fill="url(#vignette)"/>
+</svg>
