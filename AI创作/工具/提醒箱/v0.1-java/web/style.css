@@ -1,7 +1,7 @@
 /* ============================================================
    提醒页布局
    ------------------------------------------------------------
-   主题变量、面板、按钮、输入框、弹层、Toast 等通用样式在 theme.css；
+   主题变量、面板、按钮、输入框、弹层、Toast 在 theme.css；
    这里只处理提醒页独有的输入区、提醒卡片和到点弹窗。
    ============================================================ */
 
@@ -9,7 +9,7 @@
 
 .composer {
   padding: 14px;
-  margin-bottom: 26px;
+  margin-bottom: 20px;
   transition: border-color .12s, box-shadow .12s;
 }
 
@@ -18,8 +18,8 @@
   border-color: var(--gold-dark);
   box-shadow:
     inset 0 0 0 2px var(--gold-dark),
-    inset 0 0 0 3px #0b1526,
-    0 0 18px rgba(227, 179, 65, .3);
+    inset 0 0 0 3px #32241a,
+    0 0 16px rgba(242, 193, 78, .28);
 }
 
 #text {
@@ -36,7 +36,7 @@
   padding: 2px 2px 6px;
 }
 #text:focus { box-shadow: none; border: 0; }
-#text::placeholder { color: #6f8096; }
+#text::placeholder { color: #9c866e; }
 
 .crow.align-top { align-items: flex-start; }
 
@@ -67,12 +67,12 @@
 .item.late {
   border-left-color: var(--danger);
   background:
-    linear-gradient(180deg, rgba(226, 99, 90, .08), rgba(0, 0, 0, .18)),
+    linear-gradient(180deg, rgba(240, 122, 106, .09), rgba(0, 0, 0, .08)),
     var(--panel);
 }
 
 /* 已完成：整体变暗 */
-.item.done { opacity: .58; filter: grayscale(.35); }
+.item.done { opacity: .62; filter: grayscale(.25); }
 .item.done .text { text-decoration: line-through; color: var(--muted); }
 
 .cb { width: 18px; height: 18px; margin-top: 3px; }
@@ -132,13 +132,13 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
-  letter-spacing: .14em;
-  color: var(--gold);
+  font-size: 13px;
+  letter-spacing: .08em;
+  color: #fff;
   padding: 2px;
-  text-shadow: 0 1px 0 #000;
+  text-shadow: 0 1px 2px #000;
 }
-.sec-toggle .chev { transition: transform .18s; font-size: 10px; }
+.sec-toggle .chev { transition: transform .18s; font-size: 10px; color: var(--gold); }
 .sec-toggle .chev.up { transform: rotate(180deg); }
 .done-wrap { margin-top: 9px; }
 
@@ -166,7 +166,7 @@
 .alert-imgs img {
   max-width: 100%;
   max-height: 220px;
-  border: 2px solid var(--edge-dark);
+  border: 2px solid #1a110c;
   box-shadow: inset 0 0 0 1px var(--edge-blue);
   border-radius: 2px;
 }
@@ -192,7 +192,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border: 2px solid var(--edge-dark);
+  border: 2px solid #1a110c;
   box-shadow: inset 0 0 0 1px var(--edge-blue);
   border-radius: 2px;
 }
@@ -202,9 +202,9 @@
   right: -6px;
   width: 19px;
   height: 19px;
-  border: 2px solid var(--edge-dark);
+  border: 2px solid #1a110c;
   border-radius: 2px;
-  background: #3a1a18;
+  background: #3f211c;
   color: #ffb3a8;
   font-size: 10px;
   display: grid;
@@ -214,8 +214,6 @@
 /* ---------- 5. 窄屏 ---------- */
 
 @media (max-width: 560px) {
-  .top { flex-wrap: wrap; }
-  .top-actions { width: 100%; justify-content: flex-end; }
   .item { grid-template-columns: 20px minmax(0, 1fr); }
   .item .acts { grid-column: 1 / -1; justify-content: flex-end; opacity: 1; }
 }

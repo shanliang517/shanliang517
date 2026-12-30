@@ -13,64 +13,89 @@
 <link rel="stylesheet" href="tasks.css">
 </head>
 <body>
-<div class="wrap">
 
-  <!-- ========== 顶部：返回提醒 + 标题 + 复制周总结 ========== -->
-  <header class="top">
-    <div class="brand">
-      <a class="bell back" href="/" title="回到提醒箱">← 返回提醒</a>
-      <div>
-        <h1>周任务</h1>
-        <p class="sub" id="statLine">按最后一次提测时间归周，记录测试与反馈。</p>
-      </div>
-    </div>
-    <div class="top-actions">
+<!-- ========== 顶部导航条 ========== -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/" title="提醒箱首页">
+      <span class="logo"><img src="icon.svg" alt="提醒箱图标"></span>
+      <span class="brand-name">提醒箱</span>
+    </a>
+    <nav class="topnav">
+      <a href="/">提醒</a>
+      <a class="on" href="/tasks">周任务</a>
       <button class="bell" id="copyBtn" title="把当前周的任务复制成纯文本">📋 复制周总结</button>
-    </div>
-  </header>
-
-  <!-- ========== 新增任务：内容、备注、图片、日期、已提测、关联旧任务 ========== -->
-  <section class="composer" id="composer">
-    <textarea id="text" rows="2" placeholder="要做什么？例如：修复订单页金额精度问题"></textarea>
-    <input id="note" type="text" placeholder="备注（可选）：补充用例、影响范围等">
-
-    <!-- 待保存图片的缩略图，由 tasks.js 填充 -->
-    <div class="pending" id="pending" hidden></div>
-
-    <div class="crow">
-      <label class="btn ghost" for="file">＋ 图片</label>
-      <input id="file" type="file" accept="image/*" multiple hidden>
-      <span class="hint">也可以直接粘贴截图 / 拖进来</span>
-    </div>
-
-    <div class="crow">
-      <span class="lbl">任务日期</span>
-      <input type="datetime-local" id="taskTime" title="默认现在；勾选已提测时同时作为提测时间">
-      <label class="hint tested"><input type="checkbox" id="tested"> 已提测</label>
-    </div>
-
-    <div class="crow align-top">
-      <span class="lbl">关联旧任务</span>
-      <select id="linkSel" multiple size="3" aria-label="关联旧任务"></select>
-      <span class="hint">按住 Ctrl / Cmd 可多选</span>
-    </div>
-
-    <div class="crow end">
-      <button class="btn primary" id="save">添加任务</button>
-    </div>
-  </section>
-
-  <!-- ========== 周切换 + 统计 ========== -->
-  <div class="weekbar">
-    <div class="chips" id="weekChips">
-      <button class="chip on" data-week="0">本周</button>
-      <button class="chip" data-week="-1">上周</button>
-    </div>
-    <span class="hint" id="weekRange"></span>
+    </nav>
   </div>
-  <div class="stats" id="stats"></div>
+</header>
 
-  <main>
+<!-- ========== 日光像素横幅 ========== -->
+<div class="banner">
+  <div class="hero">
+    <h1>周任务</h1>
+    <p class="sub" id="statLine">按最后一次提测时间归周，记录测试与反馈。</p>
+  </div>
+</div>
+
+<div class="layout">
+
+  <!-- ========== 左侧导航与统计 ========== -->
+  <aside class="side">
+    <section class="side-panel">
+      <h3>导航</h3>
+      <a class="side-link" href="/">📌 提醒</a>
+      <a class="side-link on" href="/tasks">📋 周任务</a>
+    </section>
+    <section class="side-panel">
+      <h3>所选周统计</h3>
+      <!-- 统计由 tasks.js 填充 -->
+      <div class="stats" id="stats"></div>
+    </section>
+  </aside>
+
+  <!-- ========== 主内容 ========== -->
+  <main class="content">
+
+    <!-- 新增任务：内容、备注、图片、日期、已提测、关联旧任务 -->
+    <section class="composer" id="composer">
+      <textarea id="text" rows="2" placeholder="要做什么？例如：修复订单页金额精度问题"></textarea>
+      <input id="note" type="text" placeholder="备注（可选）：补充用例、影响范围等">
+
+      <!-- 待保存图片的缩略图，由 tasks.js 填充 -->
+      <div class="pending" id="pending" hidden></div>
+
+      <div class="crow">
+        <label class="btn ghost" for="file">＋ 图片</label>
+        <input id="file" type="file" accept="image/*" multiple hidden>
+        <span class="hint">也可以直接粘贴截图 / 拖进来</span>
+      </div>
+
+      <div class="crow">
+        <span class="lbl">任务日期</span>
+        <input type="datetime-local" id="taskTime" title="默认现在；勾选已提测时同时作为提测时间">
+        <label class="hint tested"><input type="checkbox" id="tested"> 已提测</label>
+      </div>
+
+      <div class="crow align-top">
+        <span class="lbl">关联旧任务</span>
+        <select id="linkSel" multiple size="3" aria-label="关联旧任务"></select>
+        <span class="hint">按住 Ctrl / Cmd 可多选</span>
+      </div>
+
+      <div class="crow end">
+        <button class="btn primary" id="save">添加任务</button>
+      </div>
+    </section>
+
+    <!-- 周切换 -->
+    <div class="weekbar">
+      <div class="chips" id="weekChips">
+        <button class="chip on" data-week="0">本周</button>
+        <button class="chip" data-week="-1">上周</button>
+      </div>
+      <span class="hint" id="weekRange"></span>
+    </div>
+
     <!-- 进行中：所有未归档且不属于所选周的任务，跨周也不会消失 -->
     <section class="sec">
       <h2>进行中 · 待跟进<span class="count" id="activeCount">0</span></h2>

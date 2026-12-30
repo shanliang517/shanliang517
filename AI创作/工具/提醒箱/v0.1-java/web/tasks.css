@@ -2,32 +2,25 @@
    周任务页布局
    ------------------------------------------------------------
    主题变量、面板、按钮、输入框、弹层、Toast 在 theme.css；
-   这里只补充周任务页独有的统计条、任务卡片、积分与反馈样式。
+   这里补充统计、任务卡片、积分与反馈样式。
    ============================================================ */
 
 /* ---------- 1. 状态配色 ---------- */
 
 :root {
-  --st-todo: #d8b04a;          /* 待完成 */
-  --st-todo-soft: #2f2712;
-  --st-pending: #7fa9e0;       /* 待开发测试 */
-  --st-pending-soft: #16233a;
-  --st-tested: #7fce6a;        /* 已提测 */
-  --st-tested-soft: #17301a;
-  --st-feedback: #e2a25e;      /* 反馈解决中 */
-  --st-feedback-soft: #352612;
-  --st-archived: #a09a91;      /* 已归档 */
-  --st-archived-soft: #232323;
+  --st-todo: #e8c35c;          /* 待完成 */
+  --st-todo-soft: #3a2f16;
+  --st-pending: #8fc7ec;       /* 待开发测试 */
+  --st-pending-soft: #22333f;
+  --st-tested: #9ad46f;        /* 已提测 */
+  --st-tested-soft: #22351c;
+  --st-feedback: #f0a95c;      /* 反馈解决中 */
+  --st-feedback-soft: #3c2a17;
+  --st-archived: #b7a894;      /* 已归档 */
+  --st-archived-soft: #33281f;
 }
 
-/* ---------- 2. 顶部与新增表单 ---------- */
-
-a.bell.back {
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
+/* ---------- 2. 顶部表单 ---------- */
 
 #note {
   width: 100%;
@@ -35,7 +28,6 @@ a.bell.back {
   font-size: 13px;
 }
 
-/* 任务日期输入框 */
 #taskTime {
   font-size: 12px;
   color: var(--muted);
@@ -55,10 +47,10 @@ a.bell.back {
   padding: 6px;
 }
 #linkSel option { padding: 2px 4px; }
-/* 已选中的旧任务用金色底，替代浏览器默认的蓝色高亮 */
+/* 已选中的旧任务用草绿底，替代浏览器默认的蓝色高亮 */
 #linkSel option:checked {
-  background: linear-gradient(#f4d074, #d9a441);
-  color: #2a1a05;
+  background: linear-gradient(#a6d977, #74b04c);
+  color: #10230a;
 }
 
 /* ---------- 3. 周切换与统计 ---------- */
@@ -68,31 +60,58 @@ a.bell.back {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 10px;
+  margin-bottom: 14px;
+}
+
+/* 统计放在左侧栏里，两列紧凑排列 */
+.side .stats {
+  margin: 0;
+  padding: 8px;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 8px;
+}
+
+.side .stat {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.side .stat b {
+  display: block;
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--gold-bright);
+  text-shadow: 0 1px 0 #000;
+}
+.side .stat span {
+  display: block;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
 }
 
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   gap: 8px;
-  margin-bottom: 22px;
 }
 
-/* 每一项像一个物品栏格子 */
-.stat {
+/* 若统计出现在主区域，仍按物品栏格子显示 */
+.content .stat {
   padding: 9px 12px;
-  min-width: 0;
 }
-.stat b {
+.content .stat b {
   display: block;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 400;
-  line-height: 1.25;
-  letter-spacing: .04em;
+  line-height: 1.3;
   color: var(--gold-bright);
   text-shadow: 0 1px 0 #000;
 }
-.stat span {
+.content .stat span {
   display: block;
   font-size: 12px;
   color: var(--muted);
@@ -111,11 +130,11 @@ a.bell.back {
   gap: 6px;
   margin: 0 0 7px;
   padding-left: 2px;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 400;
-  letter-spacing: .14em;
-  color: var(--gold);
-  text-shadow: 0 1px 0 #000;
+  letter-spacing: .08em;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
 }
 
 .task {
@@ -129,15 +148,15 @@ a.bell.back {
   transition: filter .12s, border-color .12s;
 }
 .task + .task { margin-top: 8px; }
-.task:hover { filter: brightness(1.07); }
+.task:hover { filter: brightness(1.08); }
 
-/* 左侧色条按状态区分；归档只弱化色条，正文和按钮保持清晰可点 */
+/* 左侧色条按状态区分 */
 .task.st-todo { border-left-color: var(--st-todo); }
 .task.st-pending_test { border-left-color: var(--st-pending); }
 .task.st-tested { border-left-color: var(--st-tested); }
 .task.st-feedback { border-left-color: var(--st-feedback); }
 .task.st-archived { border-left-color: var(--st-archived); }
-.task.st-archived .task-text { color: #ded3bd; }
+.task.st-archived .task-text { color: #e3d6c2; }
 
 .task-main { min-width: 0; }
 
@@ -185,12 +204,13 @@ a.bell.back {
   color: var(--muted);
   word-break: break-word;
 }
+.links a { color: var(--accent); }
 
 /* 反馈列表 */
 .feedbacks { margin-top: 9px; display: flex; flex-direction: column; gap: 6px; }
 .fb {
   background: var(--panel-2);
-  border: 2px solid var(--edge-dark);
+  border: 2px solid #1a110c;
   box-shadow: inset 0 0 0 1px var(--line);
   padding: 7px 10px;
 }
@@ -210,11 +230,10 @@ a.bell.back {
   gap: 6px;
   flex: none;
 }
-.task-acts .archived-hint { font-size: 11.5px; color: var(--muted); letter-spacing: .08em; }
+.task-acts .archived-hint { font-size: 11.5px; color: var(--muted); letter-spacing: .06em; }
 
 /* ---------- 5. 积分 ---------- */
 
-/* 提测后填写的总积分 / 已分配积分，未分配由前两者实时算出 */
 .points { margin-top: 8px; }
 .points-row {
   display: flex;
@@ -240,8 +259,8 @@ a.bell.back {
 /* 所选周的积分合计 */
 .points-sum {
   margin: 0 0 9px;
-  font-size: 12px;
-  color: var(--gold);
+  font-size: 12.5px;
+  color: var(--gold-bright);
   text-shadow: 0 1px 0 #000;
 }
 
@@ -266,9 +285,14 @@ a.bell.back {
 
 /* ---------- 7. 窄屏适配 ---------- */
 
+@media (max-width: 860px) {
+  .side .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .side .stat { padding: 4px 2px; text-align: center; }
+}
+
 @media (max-width: 560px) {
   .task { grid-template-columns: minmax(0, 1fr); }
   .task-acts { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
   .tested { margin-left: 0; }
-  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .side .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

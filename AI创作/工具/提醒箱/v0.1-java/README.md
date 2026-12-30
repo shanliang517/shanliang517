@@ -9,7 +9,7 @@
 
 后端只使用 JDK 标准库和 `com.sun.net.httpserver`，不使用 Spring、Maven 或第三方依赖。页面资源打包在 JAR 内，运行不依赖外置 `web/` 目录。
 
-界面为**泰拉瑞亚像素风**：暗色石质面板、金色描边、像素字体（Fusion Pixel，OFL 协议）、夜景星空与像素月亮/山丘/树木背景。两个页面共用 `theme.css` 与 `common.js`，页面自身只保留各自的布局和业务逻辑。
+界面参考泰拉瑞亚 Wiki：顶部深色导航条、日光像素横幅（太阳、云朵、山峦）、暖棕木纹面板、白色正文、浅蓝链接与左侧导航栏，像素字体使用 Fusion Pixel（OFL 协议）。两个页面共用 `theme.css` 与 `common.js`，页面自身只保留各自的布局和业务逻辑。
 
 后端按职责分层：`core`（JSON、文件、日志）、`config`（配置）、`store`（任务模型与数据）、`job`（定时任务）、`push`（企微）、`web`（HTTP 与静态资源）。
 
