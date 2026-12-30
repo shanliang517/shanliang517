@@ -107,6 +107,28 @@
   </div>
 </div>
 
+<!-- ========== 编辑备注与图片弹层 ========== -->
+<div class="overlay" id="editOv" hidden>
+  <div class="sheet" role="dialog">
+    <div class="log-head">
+      <h3>编辑任务</h3>
+      <button class="ico" id="edClose" title="关闭">✕</button>
+    </div>
+    <p class="hint" id="edTaskText"></p>
+    <textarea id="edNote" rows="3" placeholder="备注（可选）：补充用例、影响范围等"></textarea>
+    <div class="crow">
+      <label class="btn ghost" for="edFile">＋ 添加图片</label>
+      <input id="edFile" type="file" accept="image/*" multiple hidden>
+      <span class="hint">也可以直接粘贴截图；点缩略图右上角 ✕ 移除</span>
+    </div>
+    <div class="pending" id="edImages" hidden></div>
+    <div class="row-end">
+      <button class="btn" id="edCancel">取消</button>
+      <button class="btn primary" id="edSave">保存修改</button>
+    </div>
+  </div>
+</div>
+
 <!-- ========== 看大图 ========== -->
 <div class="overlay" id="zoomOv" hidden><img id="zoomImg" alt=""></div>
 

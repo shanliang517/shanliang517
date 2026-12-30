@@ -301,6 +301,21 @@ a.bell.back {
 }
 #fbText:focus { border-color: var(--accent); }
 
+/* ---------- 5.1 编辑备注与图片弹层 ---------- */
+
+#edNote {
+  width: 100%;
+  min-height: 78px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 10px 12px;
+  background: var(--panel-2);
+  outline: none;
+}
+#edNote:focus { border-color: var(--accent); }
+#edImages[hidden] { display: none; }
+
 /* ---------- 6. 窄屏适配 ---------- */
 
 @media (max-width: 560px) {

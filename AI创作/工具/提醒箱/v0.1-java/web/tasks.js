@@ -487,24 +487,27 @@
 
   /** 按状态机决定卡片上显示哪些按钮。 */
   function actionsHtml(task) {
-    // 删除按钮始终保留：状态机之外的操作，用于清理误建任务
+    // 编辑备注/图片和删除都在状态机之外，任何状态都保留
+    const edit = '<button class="btn mini" data-act="edit" title="修改备注和图片">编辑</button>';
     const del = '<button class="btn mini danger" data-act="del" title="删除任务">删除</button>';
     if (task.status === 'todo') {
-      return '<button class="btn mini primary" data-act="complete">完成</button>' + del;
+      return '<button class="btn mini primary" data-act="complete">完成</button>' + edit + del;
     }
     if (task.status === 'pending_test') {
-      return '<button class="btn mini primary" data-act="submitTest">提测</button>' + del;
+      return '<button class="btn mini primary" data-act="submitTest">提测</button>' + edit + del;
     }
     if (task.status === 'tested') {
       return '<button class="btn mini" data-act="feedback">反馈</button>'
-        + '<button class="btn mini primary" data-act="archive" title="积分分配完才能归档">完成</button>' + del;
+        + '<button class="btn mini primary" data-act="archive" title="积分分配完才能归档">完成</button>'
+        + edit + del;
     }
     if (task.status === 'feedback') {
       return '<button class="btn mini" data-act="feedback">追加反馈</button>'
         + '<button class="btn mini primary" data-act="retest">反馈提测</button>'
-        + '<button class="btn mini" data-act="archive" title="积分分配完才能归档">完成</button>' + del;
+        + '<button class="btn mini" data-act="archive" title="积分分配完才能归档">完成</button>'
+        + edit + del;
     }
-    return '<span class="archived-hint">已归档</span>' + del;
+    return '<span class="archived-hint">已归档</span>' + edit + del;
   }
 
   function taskHtml(task) {
@@ -872,6 +875,56 @@
     toast('反馈已保存');
   }
 
+  let edTask = null;    // 正在编辑备注/图片的任务
+  let edImages = [];    // 编辑中的图片：原有图片 + 新加的图片
+
+  function renderEdImages() {
+    const box = $('#edImages');
+    box.hidden = !edImages.length;
+    box.innerHTML = edImages
+      .map((src, i) => `<div class="p-img"><img src="${src}" alt=""><button data-ed-rm="${i}" title="移除">✕</button></div>`)
+      .join('');
+  }
+
+  function openEdit(task) {
+    edTask = task;
+    edImages = task.images.slice();
+    $('#edTaskText').textContent = shortText(task.text) || '（图片任务）';
+    $('#edNote').value = task.note || '';
+    renderEdImages();
+    $('#editOv').hidden = false;
+    $('#edNote').focus();
+  }
+
+  function closeEdit() {
+    $('#editOv').hidden = true;
+    edTask = null;
+    edImages = [];
+  }
+
+  async function addEditFiles(files) {
+    const images = [...files].filter((f) => f.type && f.type.startsWith('image/'));
+    if (!images.length) return;
+    for (const file of images) {
+      try {
+        edImages.push(await shrinkImage(file));
+      } catch {
+        toast('这张图片读不出来');
+      }
+    }
+    renderEdImages();
+  }
+
+  function submitEdit() {
+    if (!edTask) return;
+    edTask.note = $('#edNote').value.trim();
+    edTask.images = edImages.slice();
+    edTask.updatedAt = Date.now();
+    closeEdit();
+    commit();
+    toast('修改已保存');
+  }
+
   /* ============================================================
      9. 事件绑定、周总结复制与启动
      ============================================================ */
@@ -913,6 +966,10 @@
           return;
         }
       }
+    }
+    if (act === 'edit') {
+      openEdit(task);
+      return;
     }
     if (act === 'feedback') {
       openFeedback(task);
@@ -1002,11 +1059,30 @@
     renderFbPending();
   });
 
-  // 粘贴截图：反馈弹层打开时贴给反馈，否则贴给新增表单
+  $('#edClose').addEventListener('click', closeEdit);
+  $('#edCancel').addEventListener('click', closeEdit);
+  $('#edSave').addEventListener('click', submitEdit);
+  $('#edFile').addEventListener('change', (e) => {
+    addEditFiles(e.target.files);
+    e.target.value = '';
+  });
+  $('#edImages').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-ed-rm]');
+    if (!btn) return;
+    edImages.splice(Number(btn.dataset.edRm), 1);
+    renderEdImages();
+  });
+
+  // 粘贴截图：编辑弹层贴给编辑，反馈弹层贴给反馈，否则贴给新增表单
   document.addEventListener('paste', (e) => {
     const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
     if (!files.length) return;
 
+    if (!$('#editOv').hidden) {
+      e.preventDefault();
+      addEditFiles(files);
+      return;
+    }
     if (!$('#fbOv').hidden) {
       e.preventDefault();
       addFeedbackFiles(files);
@@ -1047,10 +1123,11 @@
     $('#zoomOv').hidden = true;
   });
 
-  // Esc：先关大图，再关反馈弹层
+  // Esc：先关大图，再关编辑/反馈弹层
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (!$('#zoomOv').hidden) { $('#zoomOv').hidden = true; return; }
+    if (!$('#editOv').hidden) { closeEdit(); return; }
     if (!$('#fbOv').hidden) closeFeedback();
   });
 
