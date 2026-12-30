@@ -268,7 +268,7 @@ v0.1-java/
 │   └── tasks.html/tasks.css/tasks.js # 周任务页
 ├── build.bat / build.sh
 ├── start.bat / start.sh
-├── migrate.bat / migrate.sh       # 一键从 v0.0-python 迁移配置与数据
+├── migrate.bat / migrate.ps1 / migrate.sh   # 一键从 v0.0-python 迁移配置与数据
 └── README.md
 ```
 
@@ -282,12 +282,21 @@ v0.1-java/
 
 ### 9.1 一键迁移
 
-在 `v0.1-java` 目录执行（Windows 双击 `migrate.bat`）：
+在 `v0.1-java` 目录执行：
+
+- Windows：双击 `migrate.bat`，或在命令行运行 `migrate.bat --start`。批处理只是外壳，实际逻辑在同目录的 `migrate.ps1`（用系统自带的 PowerShell 5.1 运行，不需要额外安装）。
+- macOS / Linux：`./migrate.sh`。
 
 ```bash
-./migrate.sh                 # 默认从 ../v0.0-python 迁移
-./migrate.sh --start         # 迁移完成后直接启动新版
-./migrate.sh --from D:\提醒箱\v0.0-python --overwrite
+# Windows
+migrate.bat
+migrate.bat --start
+migrate.bat --from D:\提醒箱\v0.0-python --overwrite
+
+# macOS / Linux
+./migrate.sh
+./migrate.sh --start
+./migrate.sh --from ../v0.0-python --overwrite
 ```
 
 脚本会：
@@ -299,7 +308,7 @@ v0.1-java/
 
 浏览器里的提醒存在 IndexedDB，不需要搬：只要端口不变、浏览器不变，新版打开就能读到；第一次打开 `/tasks` 时，旧「完成记录」会自动转成周任务。换电脑或换浏览器时，再用旧版页面「导出备份」→ 新版「导入备份」：旧备份里的 `logs` 会一并转成「已提测」周任务，不用手动补录。
 
-`--from` 可以指定任意旧版目录；旧版既没有 `config.json` 也没有 `data/` 时脚本会直接报错，避免误覆盖。
+`--from` 可以指定任意旧版目录；旧版既没有 `config.json` 也没有 `data/` 时脚本会直接报错，避免误覆盖。Windows 下 `--from` / `-From`、`--overwrite` / `-Overwrite`、`--start` / `-Start` 都可用。
 
 ## 10. 限制
 
