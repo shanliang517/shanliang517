@@ -33,4 +33,4 @@ http://127.0.0.1:8765
 
 `config.json` 和 `data/` 分别生成在对应版本的启动目录下，均被 Git 忽略。
 
-> 两个版本不要同时运行，否则会发生端口占用和重复推送。Java 版与 Python 版的数据格式兼容，但迁移前仍建议先备份原 `config.json` 和 `data/`。
+> 两个版本不要同时运行，否则会发生端口占用和重复推送。换到 Java 版时，在 `v0.1-java` 里运行 `./migrate.sh`（Windows 双击 `migrate.bat`）即可一键备份并迁移 `config.json` 与 `data/`，加 `--start` 迁移后直接启动；浏览器里的提醒按端口自动沿用。

@@ -768,9 +768,54 @@
         await persist(items.find((x) => x.id === raw.id));
       }
 
+      // 旧版备份里的 logs 是「完成记录」，转成已提测的周任务，
+      // 这样换浏览器 / 换电脑导入时，周任务也不会丢。
+      let taskAdded = 0;
+      const legacyLogs = Array.isArray(data.logs)
+        ? data.logs
+        : (Array.isArray(data.records) ? data.records : []);
+      if (legacyLogs.length) {
+        try {
+          const taskStore = await createStore({
+            dbName: 'reminder-box-tasks',
+            dbVersion: 1,
+            storeName: 'tasks',
+            localStorageKey: 'reminder-box:tasks'
+          });
+          const known = new Set(((await taskStore.all()) || []).map((t) => t && t.id));
+          for (const log of legacyLogs) {
+            if (!log || !log.id) continue;
+            const id = String(log.id);
+            if (known.has(id)) continue;
+            const at = Number(log.doneAt) || Date.now();
+            await taskStore.put({
+              id,
+              text: typeof log.text === 'string' ? log.text : '',
+              note: typeof log.doneNote === 'string' ? log.doneNote : '',
+              images: Array.isArray(log.images) ? log.images : [],
+              status: 'tested',
+              createdAt: at,
+              updatedAt: at,
+              testedAt: at,
+              archivedAt: null,
+              feedbacks: [],
+              linkedTaskIds: [],
+              pointsTotal: null,
+              pointsAllocated: 0
+            });
+            known.add(id);
+            taskAdded++;
+          }
+        } catch {
+          // 周任务库打不开时不影响提醒导入
+        }
+      }
+
       commit();
       tick();
-      toast(`导入完成，新增 ${added} 条`);
+      toast(taskAdded
+        ? `导入完成，新增 ${added} 条提醒 · ${taskAdded} 条周任务`
+        : `导入完成，新增 ${added} 条`);
     } catch {
       toast('这个备份文件读不出来');
     }

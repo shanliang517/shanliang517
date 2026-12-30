@@ -268,6 +268,7 @@ v0.1-java/
 │   └── tasks.html/tasks.css/tasks.js # 周任务页
 ├── build.bat / build.sh
 ├── start.bat / start.sh
+├── migrate.bat / migrate.sh       # 一键从 v0.0-python 迁移配置与数据
 └── README.md
 ```
 
@@ -277,7 +278,28 @@ v0.1-java/
 
 `v0.0-python` 是已封存的 Python 实现，保留源码、exe 打包和自启脚本，不再新增功能。Java 版沿用其提醒页面、同步协议与数据格式，并新增周任务。
 
-两个版本不要同时运行，否则会端口冲突并重复推送。迁移时复制 `config.json` 和 `data/` 前建议先备份。
+两个版本不要同时运行，否则会端口冲突并重复推送。
+
+### 9.1 一键迁移
+
+在 `v0.1-java` 目录执行（Windows 双击 `migrate.bat`）：
+
+```bash
+./migrate.sh                 # 默认从 ../v0.0-python 迁移
+./migrate.sh --start         # 迁移完成后直接启动新版
+./migrate.sh --from D:\提醒箱\v0.0-python --overwrite
+```
+
+脚本会：
+
+1. 把旧版与新版现有文件备份到 `backup/migrate-时间戳/`，随时可以回退；
+2. 用旧版 `config.json` 覆盖（端口、Webhook、每日/每周提醒时间都沿用）；
+3. 复制 `data/store.json`、`sent.json`、`tasks.json`，已存在的默认跳过，加 `--overwrite` 强制覆盖；
+4. 检查端口占用，提示先关掉旧版；`--start` 只在端口空闲时启动。
+
+浏览器里的提醒存在 IndexedDB，不需要搬：只要端口不变、浏览器不变，新版打开就能读到；第一次打开 `/tasks` 时，旧「完成记录」会自动转成周任务。换电脑或换浏览器时，再用旧版页面「导出备份」→ 新版「导入备份」：旧备份里的 `logs` 会一并转成「已提测」周任务，不用手动补录。
+
+`--from` 可以指定任意旧版目录；旧版既没有 `config.json` 也没有 `data/` 时脚本会直接报错，避免误覆盖。
 
 ## 10. 限制
 
