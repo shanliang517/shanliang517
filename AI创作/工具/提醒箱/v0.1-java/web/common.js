@@ -285,6 +285,201 @@ window.RB = (() => {
     });
   }
 
+  /* ============================================================
+     6. 两侧装饰：泰拉瑞亚风格的像素精灵
+     ------------------------------------------------------------
+     用字符画描述 14×16 左右的小图标，启动时画到 canvas 上。
+     比手写 SVG 好改，也能保证像素边缘干净。
+     ============================================================ */
+
+  const SPRITE_COLORS = {
+    k: '#171009', w: '#a9713c', W: '#7a4a22',
+    l: '#8cf072', g: '#4ec24f', G: '#2c7f39',
+    y: '#ffd76a', Y: '#f0b432', b: '#a8731f',
+    c: '#f6ead0', C: '#cbb894',
+    r: '#e0553c', R: '#a3301f',
+    s: '#9aa0a6', S: '#5f666d',
+    p: '#a97be0', P: '#6b4a9c'
+  };
+
+  const SPRITES = {
+    tree: [
+      '................',
+      '......kkkk......',
+      '....kkggggkk....',
+      '...kgglllgggk...',
+      '..kggllllggggk..',
+      '..kggggggggggk..',
+      '.kgggggggggggGk.',
+      '.kggGgggggggGGk.',
+      '.kgGGggggggGGGk.',
+      '..kkgggggggGGk..',
+      '....kkkkwwkk....',
+      '.......kwwk.....',
+      '.......kwwk.....',
+      '.....k.kwwk.k...',
+      '....kgkkwwkkggk.',
+      '....kgGkwwkkgGk.',
+      '.....kk.kwk.kk..',
+      '........kkk.....'
+    ],
+    chest: [
+      '...kkkkkkkkkk...',
+      '..kyyyyyyyyyyk..',
+      '..kYYYYYYYYYYk..',
+      '..kYwwwwwwwwYk..',
+      '..kYwwwwwwwwYk..',
+      '..kYyyybbyyyYk..',
+      '..kYwwwwwwwwYk..',
+      '..kYwwwwwwwwYk..',
+      '..kwwwwwwwwwwk..',
+      '..kwwwwwwwwwwk..',
+      '..kkkkkkkkkkkk..'
+    ],
+    banner: [
+      '.kyyyyk.',
+      '.kwwwwk.',
+      '.kwrrwk.',
+      '.kwrRwk.',
+      '.kwrRwk.',
+      '.kwwrwk.',
+      '.kwwrwk.',
+      '.kwwwwk.',
+      '.kwwwwk.',
+      '.kwwwwk.',
+      '.kkwwkk.',
+      '..kwwk..',
+      '..kwwk..',
+      '...kk...'
+    ],
+    potion: [
+      '..kkkk..',
+      '..kwwk..',
+      '..kwwk..',
+      '.kkggkk.',
+      '.kggggk.',
+      'kgllgggk',
+      'kglggggk',
+      'kgggggGk',
+      '.kgggGk.',
+      '..kkkk..'
+    ],
+    lantern: [
+      '...kk...',
+      '..kyyk..',
+      '.kyyyyk.',
+      '.kYbbYk.',
+      '.kyyyyk.',
+      '.kyyyyk.',
+      '.kyyyyk.',
+      '.kYbbYk.',
+      '.kkkkkk.'
+    ],
+    book: [
+      '.kkkkkkkk.',
+      '.kppppppk.',
+      '.kpccccpk.',
+      '.kpcCCcpk.',
+      '.kpccccpk.',
+      '.kpcCCcpk.',
+      '.kppppppk.',
+      '.kkkkkkkk.'
+    ],
+    star: [
+      '...k...',
+      '..kyk..',
+      '.kyYyk.',
+      'kyYYYyk',
+      '.kyYyk.',
+      '..kyk..',
+      '...k...'
+    ],
+    mushroom: [
+      '...kkkkk...',
+      '..krrrrrk..',
+      '.krrrccrrk.',
+      '.krrccccrk.',
+      '.krrrccrrk.',
+      '..kkrrrkk..',
+      '....kwwk...',
+      '....kwwk...',
+      '....kkkk...'
+    ],
+    hourglass: [
+      'kkkkkkkkk',
+      '.kwwwwwk.',
+      '.kgwwwgk.',
+      '..kgggk..',
+      '...kgk...',
+      '...kgk...',
+      '..kgggk..',
+      '.kgwwwgk.',
+      '.kwwwwwk.',
+      'kkkkkkkkk'
+    ],
+    bell: [
+      '...kkkk...',
+      '..kyyyyk..',
+      '.kyyyyyyk.',
+      '.kyyyyyyk.',
+      '.kyyyyyyk.',
+      '.kyyyyyyk.',
+      'kyyyyyyyyk',
+      'kkkkkkkkkk',
+      '....kYk...',
+      '....kkk...'
+    ],
+    moon: [
+      '...kkkk...',
+      '..kyyyyk..',
+      '.kyyk.kkk.',
+      '.kyk......',
+      'kyyk......',
+      'kyk.......',
+      'kyk.......',
+      '.kyk......',
+      '..kkk.....'
+    ],
+    scroll: [
+      '.kkkkkkkk.',
+      '.kcccccck.',
+      '.kcbbbbck.',
+      '.kcccccck.',
+      '.kcbbbbck.',
+      '.kcccccck.',
+      '.kcbbbbck.',
+      '.kcccccck.',
+      '.kkkkkkkk.'
+    ]
+  };
+
+  // 每个像素画成 4×4 的方块，再交给 CSS 缩放到实际尺寸
+  const paintSprites = () => {
+    const scale = 4;
+    document.querySelectorAll('.deco canvas[data-spr]').forEach((canvas) => {
+      const rows = SPRITES[canvas.dataset.spr];
+      if (!rows) return;
+      const width = Math.max(...rows.map((row) => row.length));
+      canvas.width = width * scale;
+      canvas.height = rows.length * scale;
+      const ctx = canvas.getContext('2d');
+      rows.forEach((row, y) => {
+        for (let x = 0; x < row.length; x += 1) {
+          const color = SPRITE_COLORS[row[x]];
+          if (!color) continue;
+          ctx.fillStyle = color;
+          ctx.fillRect(x * scale, y * scale, scale, scale);
+        }
+      });
+    });
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', paintSprites, { once: true });
+  } else {
+    paintSprites();
+  }
+
   initTheme();
 
   return {
