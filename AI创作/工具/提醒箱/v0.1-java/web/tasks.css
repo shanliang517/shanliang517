@@ -70,19 +70,103 @@ html[data-theme="underground"] {
 .crow.align-top { align-items: flex-start; }
 .crow.align-top .lbl { padding-top: 8px; }
 
-/* 关联旧任务：原生多选框 */
-#linkSel {
-  flex: 1 1 240px;
-  min-width: 0;
-  padding: 6px 8px;
+/* 表单里的通用输入：占满剩余宽度 */
+.grow { flex: 1 1 240px; min-width: 0; }
+
+/* 功能模块输入不必铺满整行 */
+#module,
+#edModule { flex: 0 1 260px; min-width: 120px; }
+
+/* 卡片上的功能模块标签 */
+.mod-tag {
+  flex: none;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .04);
+  font-size: 11.5px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* 卡片上的任务点 */
+.steps { margin-top: 7px; display: flex; flex-direction: column; gap: 2px; }
+.steps-head { font-size: 11.5px; color: var(--muted); }
+.steps-head b { color: var(--gold-bright); font-weight: 600; }
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
   font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink);
+  cursor: pointer;
 }
-#linkSel option { padding: 3px 5px; }
-/* 已选中的旧任务用主色底，替代浏览器默认的蓝色高亮 */
-#linkSel option:checked {
-  background: linear-gradient(180deg, var(--primary-a), var(--primary-b));
-  color: var(--primary-ink);
+.step input { margin-top: 4px; flex: none; }
+.step.done span { color: var(--muted); text-decoration: line-through; }
+
+/* 表单与编辑弹层里的任务点 */
+.tp { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.tp-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--panel-2);
+  font-size: 12.5px;
+  color: var(--ink);
 }
+.tp-item.done { color: var(--muted); text-decoration: line-through; }
+.tp-item button {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--muted);
+}
+.tp-item button:hover { color: var(--danger); background: var(--danger-soft); }
+.tp-add { display: flex; gap: 6px; }
+.tp-add input { flex: 1 1 auto; min-width: 0; font-size: 13px; }
+
+/* 功能模块筛选条 */
+.filterbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+
+/* 选择关联任务弹层 */
+#linkSearch {
+  background: rgba(6, 14, 20, .45);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  padding: 7px 10px;
+  outline: none;
+}
+#linkSearch:focus { border-color: var(--line-strong); }
+.link-list {
+  margin: 12px 0;
+  padding: 4px;
+  max-height: 46vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, .14);
+}
+.link-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.link-row:hover { background: rgba(255, 255, 255, .05); }
+.link-row input { margin-top: 3px; flex: none; }
+.link-main { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.link-text { font-size: 13px; line-height: 1.6; word-break: break-word; }
+.link-meta { font-size: 11.5px; color: var(--muted); }
 
 /* ---------- 3. 周切换与统计 ---------- */
 

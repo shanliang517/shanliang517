@@ -24,11 +24,14 @@ public final class Task {
     private final List<String> linkedTaskIds;
     private final Double pointsTotal;
     private final Double pointsAllocated;
+    private final String module;
+    private final List<Step> steps;
 
     public Task(String id, String text, String note, List<String> images, String status,
             Long createdAt, Long updatedAt, Long testedAt, Long archivedAt,
             List<Feedback> feedbacks, List<String> linkedTaskIds,
-            Double pointsTotal, Double pointsAllocated) {
+            Double pointsTotal, Double pointsAllocated,
+            String module, List<Step> steps) {
         this.id = id;
         this.text = text;
         this.note = note;
@@ -44,6 +47,10 @@ public final class Task {
         this.linkedTaskIds = immutableCopy(linkedTaskIds);
         this.pointsTotal = pointsTotal;
         this.pointsAllocated = pointsAllocated;
+        this.module = module == null ? "" : module;
+        this.steps = steps == null || steps.isEmpty()
+                ? Collections.<Step>emptyList()
+                : Collections.unmodifiableList(new ArrayList<Step>(steps));
     }
 
     private static List<String> immutableCopy(List<String> source) {
@@ -103,5 +110,15 @@ public final class Task {
 
     public Double pointsAllocated() {
         return pointsAllocated;
+    }
+
+    /** 功能模块，用于筛选；没有填时为空串。 */
+    public String module() {
+        return module;
+    }
+
+    /** 任务点（可勾选的子步骤）。 */
+    public List<Step> steps() {
+        return steps;
     }
 }

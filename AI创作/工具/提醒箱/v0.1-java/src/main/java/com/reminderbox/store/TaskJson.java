@@ -52,6 +52,7 @@ public final class TaskJson {
         map.put("id", task.id());
         map.put("text", task.text());
         map.put("note", task.note());
+        map.put("module", task.module());
         map.put("images", new ArrayList<Object>(task.images()));
         map.put("status", task.status());
         map.put("createdAt", task.createdAt());
@@ -64,6 +65,11 @@ public final class TaskJson {
         }
         map.put("feedbacks", feedbacks);
         map.put("linkedTaskIds", new ArrayList<Object>(task.linkedTaskIds()));
+        List<Object> steps = new ArrayList<Object>();
+        for (Step step : task.steps()) {
+            steps.add(stepToMap(step));
+        }
+        map.put("steps", steps);
         map.put("pointsTotal", task.pointsTotal());
         map.put("pointsAllocated", task.pointsAllocated());
         return map;
@@ -86,6 +92,33 @@ public final class TaskJson {
         return map;
     }
 
+    private static Map<String, Object> stepToMap(Step step) {
+        LinkedHashMap<String, Object> map = new LinkedHashMap<String, Object>();
+        map.put("id", step.id());
+        map.put("text", step.text());
+        map.put("done", step.done());
+        return map;
+    }
+
+    /** 任务点：结构不对的条目直接跳过，避免一条坏数据拖垮整个任务。 */
+    private static List<Step> steps(Object value) {
+        List<Step> result = new ArrayList<Step>();
+        if (!(value instanceof List<?>)) {
+            return result;
+        }
+        for (Object element : (List<?>) value) {
+            if (!(element instanceof Map<?, ?>)) {
+                continue;
+            }
+            Map<String, Object> map = asStringMap((Map<?, ?>) element);
+            result.add(new Step(
+                    map.get("id") instanceof String ? (String) map.get("id") : "",
+                    stringOrEmpty(map.get("text")),
+                    Boolean.TRUE.equals(map.get("done"))));
+        }
+        return result;
+    }
+
     private static Task fromMap(Map<String, Object> map, boolean strict) {
         Object id = map.get("id");
         if (!(id instanceof String) || ((String) id).trim().isEmpty()) {
@@ -106,7 +139,9 @@ public final class TaskJson {
                 feedbacks(map.get("feedbacks")),
                 stringList(map.get("linkedTaskIds")),
                 optionalDouble(map.get("pointsTotal"), "pointsTotal", strict),
-                optionalDouble(map.get("pointsAllocated"), "pointsAllocated", strict));
+                optionalDouble(map.get("pointsAllocated"), "pointsAllocated", strict),
+                stringOrEmpty(map.get("module")),
+                steps(map.get("steps")));
     }
 
     private static List<Feedback> feedbacks(Object value) {

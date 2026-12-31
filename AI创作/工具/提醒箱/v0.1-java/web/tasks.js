@@ -58,6 +58,7 @@
   let backend = null;   // 实际使用的存储
   let tasks = [];       // 内存中的全部任务
   let weekOffset = 0;   // 0 本周，-1 上周
+  let filterModule = ''; // 功能模块筛选，空串表示全部
 
   async function persistAll() {
     try {
@@ -278,6 +279,15 @@
     };
   }
 
+  /** 任务点：任务下面可勾选的子项。 */
+  function normalizeStep(raw) {
+    return {
+      id: raw && raw.id ? String(raw.id) : uid(),
+      text: raw && typeof raw.text === 'string' ? raw.text : '',
+      done: !!(raw && raw.done)
+    };
+  }
+
   /** 把本地或服务端读到的数据补全为页面可用结构，明显无效的条目返回 null。 */
   function normalizeTask(raw) {
     if (!raw || typeof raw !== 'object' || !raw.id) return null;
@@ -286,6 +296,7 @@
       id: String(raw.id),
       text: typeof raw.text === 'string' ? raw.text : '',
       note: typeof raw.note === 'string' ? raw.note : '',
+      module: typeof raw.module === 'string' ? raw.module : '',
       images: Array.isArray(raw.images) ? raw.images.filter((x) => typeof x === 'string') : [],
       status,
       createdAt: num(raw.createdAt) || Date.now(),
@@ -296,6 +307,7 @@
       linkedTaskIds: Array.isArray(raw.linkedTaskIds)
         ? raw.linkedTaskIds.filter((x) => typeof x === 'string')
         : [],
+      steps: Array.isArray(raw.steps) ? raw.steps.map(normalizeStep) : [],
       // 总积分 / 已分配积分，未分配由前两者算出，不单独存储
       pointsTotal: num(raw.pointsTotal),
       pointsAllocated: num(raw.pointsAllocated)
@@ -347,12 +359,56 @@
     return names.length ? `关联：${names.join('、')}` : '';
   }
 
+  const moduleOf = (task) => (task.module || '').trim();
+
+  /** 所有任务里出现过的功能模块，去重后按中文排序。 */
+  function moduleNames() {
+    return [...new Set(tasks.map(moduleOf).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'zh'));
+  }
+
+  /** 新增与编辑里的模块输入共用同一个候选列表。 */
+  function renderModuleOptions() {
+    $('#moduleList').innerHTML = moduleNames()
+      .map((m) => `<option value="${escapeHtml(m)}"></option>`)
+      .join('');
+  }
+
+  /** 模块筛选条：任务为主体，模块只用来过滤。 */
+  function renderModuleFilter() {
+    const mods = moduleNames();
+    if (filterModule && mods.indexOf(filterModule) < 0) filterModule = '';
+    const box = $('#moduleFilter');
+    box.hidden = mods.length === 0;
+    if (!mods.length) {
+      box.innerHTML = '';
+      return;
+    }
+    box.innerHTML = [
+      `<button class="chip${filterModule ? '' : ' on'}" data-mod="">全部</button>`,
+      ...mods.map((m) => `<button class="chip${filterModule === m ? ' on' : ''}" data-mod="${escapeHtml(m)}">${escapeHtml(m)}</button>`)
+    ].join('');
+  }
+
   function thumbsHtml(images, feedbackIndex) {
     if (!images || !images.length) return '';
     const fbAttr = feedbackIndex === undefined ? '' : ` data-fb="${feedbackIndex}"`;
     return `<div class="thumbs">${images
       .map((src, i) => `<img class="thumb" data-act="zoom"${fbAttr} data-i="${i}" src="${escapeHtml(src)}" alt="任务图片">`)
       .join('')}</div>`;
+  }
+
+  /** 任务点：卡片上直接勾选，标题处显示完成进度。 */
+  function stepsHtml(task) {
+    if (!task.steps || !task.steps.length) return '';
+    const done = task.steps.filter((s) => s.done).length;
+    return `<div class="steps">
+      <div class="steps-head">任务点 <b>${done}</b>/${task.steps.length}</div>
+      ${task.steps.map((s, i) => `<label class="step${s.done ? ' done' : ''}">
+        <input type="checkbox" data-step="${i}"${s.done ? ' checked' : ''}>
+        <span>${escapeHtml(s.text)}</span>
+      </label>`).join('')}
+    </div>`;
   }
 
   function feedbacksHtml(task) {
@@ -422,10 +478,12 @@
       <div class="task-main">
         <div class="task-head">
           <span class="st-badge st-${status}">${STATUS[status] || status}</span>
+          ${moduleOf(task) ? `<span class="mod-tag">${escapeHtml(moduleOf(task))}</span>` : ''}
           <p class="task-text">${task.text ? escapeHtml(task.text) : '<span class="ph">图片任务</span>'}</p>
         </div>
         ${task.note ? `<p class="note">备注：${escapeHtml(task.note)}</p>` : ''}
         ${thumbsHtml(task.images)}
+        ${stepsHtml(task)}
         ${linkedTitles(task) ? `<div class="links">${escapeHtml(linkedTitles(task))}</div>` : ''}
         <div class="task-meta">${meta.join('')}</div>
         ${pointsHtml(task)}
@@ -436,18 +494,22 @@
   }
 
   function render() {
-    fillLinkOptions();
+    renderModuleFilter();
+    renderModuleOptions();
 
     const [start, end] = weekRange(weekOffset);
 
+    // 模块筛选只影响展示与统计，不改变任务本身
+    const visible = filterModule ? tasks.filter((t) => moduleOf(t) === filterModule) : tasks;
+
     // 进行中：所有未归档、且不属于所选周的任务（无提测时间，或提测时间早于该周）。
     // 这样跨周还没归档的任务不会因为切换周而消失。
-    const active = tasks
+    const active = visible
       .filter((t) => t.status !== 'archived' && (!t.testedAt || t.testedAt < start))
       .sort((a, b) => (b.testedAt || b.createdAt) - (a.testedAt || a.createdAt));
 
     // 本周/上周：按最后一次提测时间归属
-    const weekTasks = tasks
+    const weekTasks = visible
       .filter((t) => t.testedAt && t.testedAt >= start && t.testedAt < end)
       .sort((a, b) => b.testedAt - a.testedAt);
 
@@ -463,11 +525,11 @@
 
     // 统计全部按所选周：新增看 createdAt；待完成/待开发测试看创建周；
     // 已提测/反馈/归档按最后一次 testedAt 归周。
-    const createdInWeek = tasks.filter((t) => t.createdAt >= start && t.createdAt < end).length;
+    const createdInWeek = visible.filter((t) => t.createdAt >= start && t.createdAt < end).length;
     const stats = [
       { label: weekOffset === 0 ? '本周新增' : '上周新增', value: createdInWeek },
-      { label: '待完成', value: tasks.filter((t) => t.status === 'todo' && t.createdAt >= start && t.createdAt < end).length },
-      { label: '待开发测试', value: tasks.filter((t) => t.status === 'pending_test' && t.createdAt >= start && t.createdAt < end).length },
+      { label: '待完成', value: visible.filter((t) => t.status === 'todo' && t.createdAt >= start && t.createdAt < end).length },
+      { label: '待开发测试', value: visible.filter((t) => t.status === 'pending_test' && t.createdAt >= start && t.createdAt < end).length },
       { label: '已提测', value: weekTasks.filter((t) => t.status === 'tested').length },
       { label: '反馈解决中', value: weekTasks.filter((t) => t.status === 'feedback').length },
       { label: '归档', value: weekTasks.filter((t) => t.status === 'archived').length }
@@ -477,7 +539,9 @@
       .join('');
 
     $('#statLine').textContent = tasks.length
-      ? `共 ${tasks.length} 项任务 · 进行中 ${active.length} 项`
+      ? (filterModule
+        ? `模块「${filterModule}」· ${visible.length} 项任务 · 进行中 ${active.length} 项`
+        : `共 ${tasks.length} 项任务 · 进行中 ${active.length} 项`)
       : '按最后一次提测时间归周，记录测试与反馈。';
 
     $('#activeList').innerHTML = active.length
@@ -543,25 +607,104 @@
     renderPending();
   }
 
-  /** 关联旧任务的多选框：列出已有任务标题，尽量保留用户已选中的项。 */
-  function fillLinkOptions() {
-    const sel = $('#linkSel');
-    const selected = new Set([...sel.selectedOptions].map((o) => o.value));
-    const list = tasks.slice().sort((a, b) => b.createdAt - a.createdAt);
-    sel.innerHTML = list
-      .map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(shortText(t.text) || '（无内容）')}</option>`)
+  /** 新增表单的临时状态：任务点与已选关联任务。 */
+  let ptDraft = [];          // 新增表单里的任务点
+  let linkDraft = new Set(); // 新增表单里已选的关联任务
+
+  function renderPtDraft() {
+    const box = $('#ptList');
+    box.hidden = !ptDraft.length;
+    box.innerHTML = ptDraft
+      .map((s, i) => `<span class="tp-item">${escapeHtml(s.text)}<button type="button" data-pt-rm="${i}" title="移除">✕</button></span>`)
       .join('');
-    [...sel.options].forEach((o) => {
-      if (selected.has(o.value)) o.selected = true;
-    });
+  }
+
+  function addPtDraft() {
+    const input = $('#ptInput');
+    const text = input.value.trim();
+    if (!text) {
+      input.focus();
+      return;
+    }
+    ptDraft.push({ id: uid(), text, done: false });
+    input.value = '';
+    input.focus();
+    renderPtDraft();
+  }
+
+  function linkHintText() {
+    const ids = [...linkDraft].filter((id) => tasks.some((t) => t.id === id));
+    if (!ids.length) return '未选择';
+    if (ids.length === 1) {
+      const t = tasks.find((x) => x.id === ids[0]);
+      return `已选：${shortText(t.text) || '（无内容）'}`;
+    }
+    return `已选 ${ids.length} 项`;
+  }
+
+  function updateLinkHint() {
+    $('#linkHint').textContent = linkHintText();
+  }
+
+  /** 关联任务弹层：搜索 / 按模块筛选 / 勾选。 */
+  function renderLinkList() {
+    const q = $('#linkSearch').value.trim().toLowerCase();
+    const mod = $('#linkModule').value;
+    const list = tasks
+      .slice()
+      .sort((a, b) => (b.testedAt || b.createdAt) - (a.testedAt || a.createdAt))
+      .filter((t) => {
+        if (mod && moduleOf(t) !== mod) return false;
+        if (!q) return true;
+        return (t.text || '').toLowerCase().indexOf(q) >= 0
+          || (t.note || '').toLowerCase().indexOf(q) >= 0;
+      });
+
+    const box = $('#linkList');
+    if (!list.length) {
+      box.innerHTML = '<p class="hint">没有可关联的任务</p>';
+      return;
+    }
+    box.innerHTML = list.map((t) => {
+      const meta = [
+        moduleOf(t) ? `模块：${moduleOf(t)}` : '',
+        STATUS[t.status] || t.status,
+        fullTime(t.testedAt || t.createdAt)
+      ].filter(Boolean).join(' · ');
+      return `<label class="link-row">
+        <input type="checkbox" value="${escapeHtml(t.id)}"${linkDraft.has(t.id) ? ' checked' : ''}>
+        <span class="link-main">
+          <span class="link-text">${escapeHtml(shortText(t.text) || '（无内容）')}</span>
+          <span class="link-meta">${escapeHtml(meta)}</span>
+        </span>
+      </label>`;
+    }).join('');
+  }
+
+  function openLinkPicker() {
+    // 已选任务被删掉时同步清理，避免保存出不存在的关联
+    linkDraft = new Set([...linkDraft].filter((id) => tasks.some((t) => t.id === id)));
+    const mods = moduleNames();
+    $('#linkModule').innerHTML = '<option value="">全部模块</option>'
+      + mods.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+    $('#linkModule').value = '';
+    $('#linkSearch').value = '';
+    renderLinkList();
+    $('#linkOv').hidden = false;
+    $('#linkSearch').focus();
+  }
+
+  function closeLinkPicker() {
+    $('#linkOv').hidden = true;
   }
 
   function saveTask() {
     const text = $('#text').value.trim();
     const note = $('#note').value.trim();
+    const modName = $('#module').value.trim();
     const tested = $('#tested').checked;
     const taskTime = fromInputValue($('#taskTime').value) || Date.now();
-    const linkedTaskIds = [...$('#linkSel').selectedOptions].map((o) => o.value);
+    const linkedTaskIds = [...linkDraft].filter((id) => tasks.some((t) => t.id === id));
 
     if (!text && !pending.length) {
       $('#text').focus();
@@ -574,6 +717,7 @@
       id: uid(),
       text,
       note,
+      module: modName,
       images: pending.slice(),
       status: tested ? 'tested' : 'todo',
       createdAt: taskTime,
@@ -583,19 +727,23 @@
       archivedAt: null,
       feedbacks: [],
       linkedTaskIds,
+      steps: ptDraft.map((s) => ({ id: s.id, text: s.text, done: s.done })),
       // 积分在提测后才填写，新增时先留空
       pointsTotal: null,
       pointsAllocated: null
     });
 
-    // 清空表单，日期恢复为现在
+    // 清空表单，日期恢复为现在；功能模块保留，方便连续录入同一模块
     pending = [];
+    ptDraft = [];
+    linkDraft = new Set();
     $('#text').value = '';
     $('#note').value = '';
     $('#tested').checked = false;
     $('#taskTime').value = toInputValue(Date.now());
-    $('#linkSel').selectedIndex = -1;
     renderPending();
+    renderPtDraft();
+    updateLinkHint();
 
     commit();
     toast(tested ? '已添加，状态为「已提测」' : '已添加到进行中');
@@ -740,6 +888,7 @@
 
   let edTask = null;    // 正在编辑备注/图片的任务
   let edImages = [];    // 编辑中的图片：原有图片 + 新加的图片
+  let edSteps = [];     // 编辑中的任务点
 
   function renderEdImages() {
     const box = $('#edImages');
@@ -749,12 +898,36 @@
       .join('');
   }
 
+  function renderEdSteps() {
+    const box = $('#edSteps');
+    box.hidden = !edSteps.length;
+    box.innerHTML = edSteps
+      .map((s, i) => `<span class="tp-item${s.done ? ' done' : ''}">${escapeHtml(s.text)}<button type="button" data-ed-step-rm="${i}" title="移除">✕</button></span>`)
+      .join('');
+  }
+
+  function addEdStep() {
+    const input = $('#edStepInput');
+    const text = input.value.trim();
+    if (!text) {
+      input.focus();
+      return;
+    }
+    edSteps.push({ id: uid(), text, done: false });
+    input.value = '';
+    input.focus();
+    renderEdSteps();
+  }
+
   function openEdit(task) {
     edTask = task;
     edImages = task.images.slice();
+    edSteps = task.steps.map((s) => ({ id: s.id, text: s.text, done: s.done }));
     $('#edTaskText').textContent = shortText(task.text) || '（图片任务）';
+    $('#edModule').value = task.module || '';
     $('#edNote').value = task.note || '';
     renderEdImages();
+    renderEdSteps();
     $('#editOv').hidden = false;
     $('#edNote').focus();
   }
@@ -763,6 +936,7 @@
     $('#editOv').hidden = true;
     edTask = null;
     edImages = [];
+    edSteps = [];
   }
 
   async function addEditFiles(files) {
@@ -780,8 +954,10 @@
 
   function submitEdit() {
     if (!edTask) return;
+    edTask.module = $('#edModule').value.trim();
     edTask.note = $('#edNote').value.trim();
     edTask.images = edImages.slice();
+    edTask.steps = edSteps.map((s) => ({ id: s.id, text: s.text, done: s.done }));
     edTask.updatedAt = Date.now();
     closeEdit();
     commit();
@@ -873,6 +1049,27 @@
     left.textContent = fmtPoints(total - used);
   });
 
+  // 任务点勾选：直接在卡片上切换完成状态
+  document.querySelector('main').addEventListener('change', (e) => {
+    const cb = e.target.closest('[data-step]');
+    if (!cb) return;
+    const host = cb.closest('.task');
+    const task = host && tasks.find((t) => t.id === host.dataset.id);
+    const index = Number(cb.dataset.step);
+    if (!task || !task.steps[index]) return;
+    task.steps[index].done = cb.checked;
+    task.updatedAt = Date.now();
+    commit();
+  });
+
+  // 功能模块筛选：任务不改动，只切换展示范围
+  $('#moduleFilter').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-mod]');
+    if (!chip) return;
+    filterModule = chip.dataset.mod;
+    render();
+  });
+
   $('#weekChips').addEventListener('click', (e) => {
     const chip = e.target.closest('[data-week]');
     if (!chip) return;
@@ -881,6 +1078,51 @@
   });
 
   $('#save').addEventListener('click', saveTask);
+
+  // 新增表单：任务点
+  $('#ptAdd').addEventListener('click', addPtDraft);
+  $('#ptInput').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    addPtDraft();
+  });
+  $('#ptList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pt-rm]');
+    if (!btn) return;
+    ptDraft.splice(Number(btn.dataset.ptRm), 1);
+    renderPtDraft();
+  });
+
+  // 关联任务弹层
+  $('#linkBtn').addEventListener('click', openLinkPicker);
+  $('#linkClose').addEventListener('click', closeLinkPicker);
+  $('#linkCancel').addEventListener('click', closeLinkPicker);
+  $('#linkOk').addEventListener('click', () => {
+    closeLinkPicker();
+    updateLinkHint();
+  });
+  $('#linkSearch').addEventListener('input', renderLinkList);
+  $('#linkModule').addEventListener('change', renderLinkList);
+  $('#linkList').addEventListener('change', (e) => {
+    const cb = e.target.closest('input[type="checkbox"]');
+    if (!cb) return;
+    if (cb.checked) linkDraft.add(cb.value);
+    else linkDraft.delete(cb.value);
+  });
+
+  // 编辑弹层：任务点
+  $('#edStepAdd').addEventListener('click', addEdStep);
+  $('#edStepInput').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    addEdStep();
+  });
+  $('#edSteps').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-ed-step-rm]');
+    if (!btn) return;
+    edSteps.splice(Number(btn.dataset.edStepRm), 1);
+    renderEdSteps();
+  });
 
   $('#text').addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -975,10 +1217,11 @@
     if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
   });
 
-  // Esc：先关大图，再关编辑/反馈弹层
+  // Esc：先关大图，再关关联弹层，最后关编辑/反馈弹层
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (!$('#zoomOv').hidden) { $('#zoomOv').hidden = true; return; }
+    if (!$('#linkOv').hidden) { closeLinkPicker(); return; }
     if (!$('#editOv').hidden) { closeEdit(); return; }
     if (!$('#fbOv').hidden) closeFeedback();
   });
@@ -998,7 +1241,12 @@
     list.forEach((t) => {
       const images = t.images.length ? `（含 ${t.images.length} 张图）` : '';
       lines.push(`- ${dayLabel(t.testedAt)}：${t.text || '图片任务'}【${STATUS[t.status] || t.status}】${images}`);
+      if (t.module) lines.push(`  模块：${t.module}`);
       if (t.note) lines.push(`  备注：${t.note}`);
+      if (t.steps.length) {
+        const done = t.steps.filter((s) => s.done).length;
+        lines.push(`  任务点：${done}/${t.steps.length}`);
+      }
       const points = pointsOf(t);
       if (points.total !== null) {
         lines.push(`  积分：总 ${fmtPoints(points.total)} · 已分配 ${fmtPoints(points.allocated)} · 未分配 ${fmtPoints(points.unallocated)}`);

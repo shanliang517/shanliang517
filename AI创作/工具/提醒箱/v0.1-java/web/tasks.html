@@ -83,21 +83,40 @@
       </div>
 
       <div class="crow">
+        <span class="lbl">功能模块</span>
+        <input id="module" class="grow" list="moduleList" placeholder="如：订单、支付" autocomplete="off">
+      </div>
+
+      <div class="crow">
         <span class="lbl">任务日期</span>
         <input type="datetime-local" id="taskTime" title="默认现在；勾选已提测时同时作为提测时间">
         <label class="hint tested"><input type="checkbox" id="tested"> 已提测</label>
       </div>
 
       <div class="crow align-top">
-        <span class="lbl">关联旧任务</span>
-        <select id="linkSel" multiple size="3" aria-label="关联旧任务"></select>
-        <span class="hint">按住 Ctrl / Cmd 可多选</span>
+        <span class="lbl">任务点</span>
+        <div class="tp">
+          <div class="tp-list" id="ptList" hidden></div>
+          <div class="tp-add">
+            <input id="ptInput" type="text" placeholder="加一条任务点，回车确认" autocomplete="off">
+            <button class="btn mini" id="ptAdd" type="button">添加</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="crow">
+        <span class="lbl">关联任务</span>
+        <button class="btn ghost" id="linkBtn" type="button">选择关联</button>
+        <span class="hint" id="linkHint">未选择</span>
       </div>
 
       <div class="crow end">
         <button class="btn primary" id="save">添加任务</button>
       </div>
     </section>
+
+    <!-- 功能模块筛选：任务为主体，模块只用来过滤 -->
+    <div class="filterbar" id="moduleFilter" hidden></div>
 
     <!-- 周切换 -->
     <div class="weekbar">
@@ -153,6 +172,20 @@
       <button class="ico" id="edClose" title="关闭">✕</button>
     </div>
     <p class="hint" id="edTaskText"></p>
+    <div class="crow">
+      <span class="lbl">功能模块</span>
+      <input id="edModule" class="grow" list="moduleList" placeholder="如：订单、支付" autocomplete="off">
+    </div>
+    <div class="crow align-top">
+      <span class="lbl">任务点</span>
+      <div class="tp">
+        <div class="tp-list" id="edSteps" hidden></div>
+        <div class="tp-add">
+          <input id="edStepInput" type="text" placeholder="加一条任务点，回车确认" autocomplete="off">
+          <button class="btn mini" id="edStepAdd" type="button">添加</button>
+        </div>
+      </div>
+    </div>
     <textarea id="edNote" rows="3" placeholder="备注（可选）：补充用例、影响范围等"></textarea>
     <div class="crow">
       <label class="btn ghost" for="edFile">＋ 添加图片</label>
@@ -167,11 +200,35 @@
   </div>
 </div>
 
+<!-- ========== 选择关联任务 ========== -->
+<div class="overlay" id="linkOv" hidden>
+  <div class="sheet" role="dialog">
+    <div class="log-head">
+      <h3>选择关联任务</h3>
+      <button class="ico" id="linkClose" title="关闭">✕</button>
+    </div>
+    <div class="crow">
+      <input id="linkSearch" type="search" class="grow" placeholder="搜索任务内容" autocomplete="off">
+      <select id="linkModule" aria-label="按功能模块筛选">
+        <option value="">全部模块</option>
+      </select>
+    </div>
+    <div class="link-list" id="linkList"></div>
+    <div class="row-end">
+      <button class="btn" id="linkCancel">取消</button>
+      <button class="btn primary" id="linkOk">确定</button>
+    </div>
+  </div>
+</div>
+
 <!-- ========== 看大图 ========== -->
 <div class="overlay" id="zoomOv" hidden><img id="zoomImg" alt=""></div>
 
 <!-- ========== 底部提示条 ========== -->
 <div class="toast" id="toast" hidden></div>
+
+<!-- 功能模块候选：新增与编辑共用 -->
+<datalist id="moduleList"></datalist>
 
 <script src="common.js"></script>
 <script src="tasks.js"></script>
